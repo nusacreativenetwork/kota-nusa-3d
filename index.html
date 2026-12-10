@@ -17,7 +17,7 @@
 <style>
   html,body{margin:0;padding:0;height:100%;overflow:hidden;
     background:linear-gradient(#6db3dd 0%,#a8d3ea 42%,#8fce6e 43%,#5da34c 100%)}
-  canvas{position:absolute;left:0;top:0;display:block;width:100vw;height:100vh;
+  canvas{position:fixed;left:env(safe-area-inset-left,0px);top:env(safe-area-inset-top,0px);display:block;width:calc(100% - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px));height:calc(100% - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
     touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
   #gl{z-index:0} #cv{z-index:1}
 </style>
@@ -35,8 +35,8 @@
    its OWN save slots and NCITY3D1- save codes. Single file,
    no libraries, works offline as a PWA.
    ============================================================ */
-var VERSION = 'v1.4.1';
-var CACHE_TAG = 'kotanusa3d-v6';
+var VERSION = 'v1.4.2';
+var CACHE_TAG = 'kotanusa3d-v7';
 var W = 420, H = 760;              /* logical resolution (portrait) */
 var LAND = true;                   /* landscape-only 760x420 */
 var PHYS_PORTRAIT = false;         /* HP fisik masih tegak */
@@ -75,11 +75,19 @@ var STR = {
     delConfirm: 'Hapus slot ini?', back: '‹ Kembali', menu: 'Menu', sound: 'Suara',
     guide1: '1. Bangun Jalan, lalu Rumah di samping jalan.',
     guide2: '2. Rumah butuh Listrik (Pembangkit/Solar) & Air (Menara Air).',
-    guide3: '3. Atur Pajak 0-30% (default 10% = Rp 200/warga/hari, 1 hari = 60 detik) dengan tombol -/+ di layar kota. Pajak tinggi: pemasukan naik tapi warga kurang senang & bisa pergi; pajak rendah: warga senang, pemasukan kecil. Warung +Rp 4.000 & Kantor +Rp 9.000/hari, dikurangi operasional.',
+    guide3: '3. Atur Pajak 0-30% (default 10% = Rp 260/warga/hari, 1 hari = 60 detik) dengan tombol -/+ di layar kota. Pajak tinggi: pemasukan naik tapi warga kurang senang & bisa pergi; pajak rendah: warga senang, pemasukan kecil. Warung +Rp 4.800 & Kantor +Rp 10.000/hari, dikurangi operasional.',
     guide4: '4. Taman, sekolah, polisi, damkar, klinik & universitas membuat warga senang dan aman.',
     guide5: '5. Selesaikan misi untuk naik pangkat Walikota!',
     guide6: '6. Seret untuk memutar kamera; cubit untuk zoom. Ketuk bangunan untuk info/repair. Tombol Lihat Jaringan menampilkan pipa bawah tanah.',
     startTip: 'Mulai: bangun Pembangkit, Menara Air, Jalan, lalu 3 Rumah.',
+    tutTitle: 'Tutorial', tutSkip: 'Lewati', tutReplay: 'Ulangi Tutorial',
+    tutDone: 'Tutorial selesai! Lanjutkan misimu, Walikota 🎉',
+    tutTapTile: 'Ketuk petak kosong di peta untuk menaruhnya',
+    tut1: 'Bangun Pembangkit Listrik (atau Panel Surya) dulu',
+    tut2: 'Bagus! Sekarang bangun Menara Air',
+    tut3: 'Buat Jalan untuk menghubungkan kota',
+    tut4: 'Bangun Rumah di pinggir jalan',
+    tut5: 'Terakhir: bangun Warung untuk pemasukan',
     deficit: 'Kas minus! Kurangi bangunan atau tambah pemasukan.',
     ev_park_t: 'Permintaan Warga', ev_park_b: 'Warga meminta taman baru. Bangun 1 Taman dalam 5 hari untuk hadiah Rp 30.000.',
     ev_park_done: 'Taman selesai! Warga senang, hadiah Rp 30.000.',
@@ -120,11 +128,19 @@ var STR = {
     delConfirm: 'Delete this slot?', back: '‹ Back', menu: 'Menu', sound: 'Sound',
     guide1: '1. Build Roads, then Houses next to a road.',
     guide2: '2. Houses need Power (Plant/Solar) & Water (Water Tower).',
-    guide3: '3. Set Tax 0-30% (default 10% = Rp 200/citizen/day, 1 day = 60 seconds) with the -/+ buttons on the city screen. High tax: more income but citizens get unhappy and may leave; low tax: happy citizens, small income. Shops +Rp 4.000 & Offices +Rp 9.000/day, minus upkeep.',
+    guide3: '3. Set Tax 0-30% (default 10% = Rp 260/citizen/day, 1 day = 60 seconds) with the -/+ buttons on the city screen. High tax: more income but citizens get unhappy and may leave; low tax: happy citizens, small income. Shops +Rp 4.800 & Offices +Rp 10.000/day, minus upkeep.',
     guide4: '4. Parks, schools, police, fire station, clinic & university keep citizens happy and safe.',
     guide5: '5. Finish missions to climb the Mayor ranks!',
     guide6: '6. Drag to orbit; pinch to zoom. Tap a building for info/repair. View Network shows underground pipes.',
     startTip: 'Start: build a Power Plant, Water Tower, Road, then 3 Houses.',
+    tutTitle: 'Tutorial', tutSkip: 'Skip', tutReplay: 'Replay Tutorial',
+    tutDone: 'Tutorial complete! Continue your missions, Mayor 🎉',
+    tutTapTile: 'Tap an empty tile on the map to place it',
+    tut1: 'First, build a Power Plant (or Solar Panel)',
+    tut2: 'Great! Now build a Water Tower',
+    tut3: 'Build a Road to connect your city',
+    tut4: 'Build a House next to the road',
+    tut5: 'Last: build a Shop for income',
     deficit: 'Treasury in the red! Cut buildings or raise income.',
     ev_park_t: 'Citizen Request', ev_park_b: 'Citizens ask for a new park. Build 1 Park within 5 days for a Rp 30.000 reward.',
     ev_park_done: 'Park done! Citizens are happy, Rp 30.000 reward.',
@@ -150,21 +166,21 @@ function fmt(n) { return 'Rp ' + Math.round(n).toString().replace(/\B(?=(\d{3})+
 var BUILDINGS = [
   { id: 'road',     cost: 100,  upkeep: 0,   pow: 0,   wat: 0,   pop: 0,  jobs: 0 },
   { id: 'sidewalk', cost: 50,   upkeep: 0,   pow: 0,   wat: 0,   pop: 0,  jobs: 0 },
-  { id: 'house',    cost: 2000, upkeep: 100,  pow: -1,  wat: -1,  pop: 4,  jobs: 0 },
-  { id: 'apart',    cost: 7000, upkeep: 400,  pow: -4,  wat: -4,  pop: 16, jobs: 0 },
-  { id: 'warung',   cost: 6000, upkeep: 1200, pow: -2,  wat: -1,  pop: 0,  jobs: 3,  income: 4000 },
-  { id: 'office',   cost: 12000, upkeep: 3000, pow: -5,  wat: -2,  pop: 0,  jobs: 10, income: 9000 },
-  { id: 'park',     cost: 1500, upkeep: 100,  pow: 0,   wat: 0,   pop: 0,  jobs: 0 },
-  { id: 'power',    cost: 6000, upkeep: 800,  pow: 30,  wat: 0,   pop: 0,  jobs: 0 },
-  { id: 'solar',    cost: 4000, upkeep: 250,  pow: 12,  wat: 0,   pop: 0,  jobs: 0 },
-  { id: 'water',    cost: 4500, upkeep: 500,  pow: 0,   wat: 30,  pop: 0,  jobs: 0 },
-  { id: 'school',   cost: 6000, upkeep: 900,  pow: -3,  wat: -2,  pop: 0,  jobs: 4 },
-  { id: 'hospital', cost: 10000, upkeep: 1400, pow: -6,  wat: -4,  pop: 0,  jobs: 6 },
-  { id: 'police',   cost: 5000, upkeep: 800,  pow: -3,  wat: -1,  pop: 0,  jobs: 6 },
-  { id: 'fire',     cost: 5500, upkeep: 900,  pow: -3,  wat: -2,  pop: 0,  jobs: 6 },
-  { id: 'clinic',   cost: 3500, upkeep: 600,  pow: -2,  wat: -2,  pop: 0,  jobs: 4 },
-  { id: 'university', cost: 14000, upkeep: 2000, pow: -8, wat: -4, pop: 0,  jobs: 14 },
-  { id: 'istana',   cost: 45000, upkeep: 5000, pow: -10, wat: -6, pop: 0,  jobs: 20 }
+  { id: 'house',    cost: 2000, upkeep: 60,  pow: -1,  wat: -1,  pop: 4,  jobs: 0 },
+  { id: 'apart',    cost: 7000, upkeep: 250,  pow: -4,  wat: -4,  pop: 16, jobs: 0 },
+  { id: 'warung',   cost: 6000, upkeep: 900, pow: -2,  wat: -1,  pop: 0,  jobs: 3,  income: 4800 },
+  { id: 'office',   cost: 12000, upkeep: 2400, pow: -5,  wat: -2,  pop: 0,  jobs: 10, income: 10000 },
+  { id: 'park',     cost: 1500, upkeep: 60,  pow: 0,   wat: 0,   pop: 0,  jobs: 0 },
+  { id: 'power',    cost: 6000, upkeep: 500,  pow: 30,  wat: 0,   pop: 0,  jobs: 0 },
+  { id: 'solar',    cost: 4000, upkeep: 150,  pow: 12,  wat: 0,   pop: 0,  jobs: 0 },
+  { id: 'water',    cost: 4500, upkeep: 350,  pow: 0,   wat: 30,  pop: 0,  jobs: 0 },
+  { id: 'school',   cost: 6000, upkeep: 600,  pow: -3,  wat: -2,  pop: 0,  jobs: 4 },
+  { id: 'hospital', cost: 10000, upkeep: 900, pow: -6,  wat: -4,  pop: 0,  jobs: 6 },
+  { id: 'police',   cost: 5000, upkeep: 500,  pow: -3,  wat: -1,  pop: 0,  jobs: 6 },
+  { id: 'fire',     cost: 5500, upkeep: 600,  pow: -3,  wat: -2,  pop: 0,  jobs: 6 },
+  { id: 'clinic',   cost: 3500, upkeep: 400,  pow: -2,  wat: -2,  pop: 0,  jobs: 4 },
+  { id: 'university', cost: 14000, upkeep: 1200, pow: -8, wat: -4, pop: 0,  jobs: 14 },
+  { id: 'istana',   cost: 45000, upkeep: 3000, pow: -10, wat: -6, pop: 0,  jobs: 20 }
 ];
 var BDEF = {}; BUILDINGS.forEach(function (b) { BDEF[b.id] = b; });
 BDEF.istana2 = { id: 'istana2', cost: 0, upkeep: 0, pow: 0, wat: 0, pop: 0, jobs: 0 };
@@ -337,10 +353,12 @@ function drawProfileCard(x, y, w, h) {
   ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1;
   rr(x, y, w, h, 14); ctx.stroke();
   drawAvatar(x + 12, y + (h - 64) / 2, 64);
-  txt(p.name || 'Walikota', x + 88, y + h / 2 - 12, 18, '#12303f', 'left', '900');
-  txt('👑 ' + t('rank' + Math.min(5, profileRank())), x + 88, y + h / 2 + 14,
+  ctx.fillStyle = 'rgba(255,255,255,.55)';
+  rr(x + 84, y + 8, w - 96, h - 16, 10); ctx.fill();
+  txt(p.name || 'Walikota', x + 96, y + h / 2 - 12, 18, '#12303f', 'left', '900');
+  txt('👑 ' + t('rank' + Math.min(5, profileRank())), x + 96, y + h / 2 + 14,
       13, '#23404f', 'left', '800');
-  txt('✏️ ' + t('profileEdit'), x + w - 12, y + h - 14, 12, '#23404f', 'right', '800');
+  txt('✏️ ' + t('profileEdit'), x + w - 12, y + h - 8, 11, '#23404f', 'right', '800');
   pushBtn('profile', x, y, w, h);
 }
 function uploadProfilePhoto() {
@@ -376,36 +394,37 @@ function drawProfile() {
     var p = profile();
     ctx.fillStyle = 'rgba(11,50,70,.94)'; rr(16, 16, W - 32, H - 32, 16); ctx.fill();
     txt('👤 ' + t('profile'), W / 2, 46, 20, '#ffd94d', 'center', '900');
-    drawProfileCard(32, 60, 330, 92);
-    drawBtn('prof:name', 32, 164, 160, 50, '✏️ ' + t('profileName'),
-            { bg: '#1d5f7a', size: 13 });
-    drawBtn('prof:upload', 202, 164, 160, 50, '📷 ' + t('profileUpload'),
-            { bg: '#1d5f7a', size: 13 });
+    var RX = W - 356, cardW = RX - 48;
+    drawProfileCard(32, 60, cardW, 92);
+    drawBtn('prof:name', 32, 164, (cardW - 10) / 2, 50,
+            '✏️ ' + t('profileName'), { bg: '#1d5f7a', size: 13 });
+    drawBtn('prof:upload', 32 + (cardW + 10) / 2, 164, (cardW - 10) / 2, 50,
+            '📷 ' + t('profileUpload'), { bg: '#1d5f7a', size: 13 });
     txt(t('profileAvatar'), 32, 240, 14, '#ffd94d', 'left', '800');
     AVATARS.forEach(function (a, i) {
-      var x = 32 + (i % 5) * 68, y = 252 + ((i / 5) | 0) * 64;
-      drawBtn('prof:avatar:' + i, x, y, 60, 56, a,
+      var x = 32 + (i % 5) * ((cardW - 60) / 4), y = 250 + ((i / 5) | 0) * 60;
+      drawBtn('prof:avatar:' + i, x, y, 60, 52, a,
               { bg: p.avatar === a && !p.photo ? '#b57708' : '#1d5f7a', size: 26 });
     });
-    txt(t('profileFrame'), 396, 84, 14, '#ffd94d', 'left', '800');
+    txt(t('profileFrame'), RX, 84, 14, '#ffd94d', 'left', '800');
     FRAMES.forEach(function (f, i) {
-      var x = 396 + i * 112, locked = !reqMet(f.req);
+      var x = RX + i * 112, locked = !reqMet(f.req);
       drawBtn('prof:frame:' + f.id, x, 96, 104, 62,
-              (locked ? '🔒 ' : f.icon + ' ') + f.name[LANG],
+              (locked ? '🔒 ' : f.icon + ' ') + f.name[LANG].replace(' ', '\n'),
               { bg: p.frame === f.id ? '#b57708' : locked ? '#43545e' : '#1d5f7a',
                 size: 11 });
-      txt(f.reqTxt[LANG], x + 52, 172, 9.5, locked ? '#fca5a5' : '#7be495', 'center');
+      txt(f.reqTxt[LANG], x + 52, 172, 9, locked ? '#fca5a5' : '#7be495', 'center');
     });
-    txt(t('profileBg'), 396, 204, 14, '#ffd94d', 'left', '800');
+    txt(t('profileBg'), RX, 204, 14, '#ffd94d', 'left', '800');
     PROFILE_BGS.forEach(function (b, i) {
-      var x = 396 + i * 112, locked = !reqMet(b.req);
+      var x = RX + i * 112, locked = !reqMet(b.req);
       drawBtn('prof:bg:' + b.id, x, 216, 104, 62,
-              (locked ? '🔒 ' : b.icon + ' ') + b.name[LANG],
+              (locked ? '🔒 ' : b.icon + ' ') + b.name[LANG].replace(' ', '\n'),
               { bg: p.bg === b.id ? '#b57708' : locked ? '#43545e' : '#1d5f7a',
                 size: 11 });
-      txt(b.reqTxt[LANG], x + 52, 292, 9.5, locked ? '#fca5a5' : '#7be495', 'center');
+      txt(b.reqTxt[LANG], x + 52, 292, 9, locked ? '#fca5a5' : '#7be495', 'center');
     });
-    drawBtn('back', W / 2 - 100, H - 68, 200, 52, t('back'),
+    drawBtn('back', RX, H - 64, 328, 48, t('back'),
             { bg: '#1d5f7a', size: 16 });
     return;
   }
@@ -809,7 +828,7 @@ function recompute() {
   var occ = rate <= 10 ? 1 : Math.max(0.6, 1 - (rate - 10) * 0.0175);
   d.pop = Math.round(d.pop * occ);
   d.taxRate = rate;
-  d.taxIncome = Math.round(d.pop * rate * 20);
+  d.taxIncome = Math.round(d.pop * rate * 26);
   /* total demand (for shortage display) */
   d.powDemand = 0; d.watDemand = 0;
   cells.forEach(function (e) { var def = BDEF[e.c.t]; if (def.pow < 0) d.powDemand += -def.pow; if (def.wat < 0) d.watDemand += -def.wat; });
@@ -1010,6 +1029,83 @@ function eventAction(act) {
   evModal = null; refresh(); writeSlot(curSlot);
 }
 
+/* ---------------- tutorial terpandu game baru ---------------- */
+var TUT_STEPS = [
+  { tools: ['power', 'solar'], key: 'tut1' },
+  { tools: ['water'], key: 'tut2' },
+  { tools: ['road'], key: 'tut3' },
+  { tools: ['house'], key: 'tut4' },
+  { tools: ['warung'], key: 'tut5' }
+];
+var tutStep = -1, tutBase = 0;
+var missionOpen = false, taxOpen = false;
+function tutCount(tools) {
+  var n = 0;
+  if (!S) return 0;
+  S.grid.forEach(function (c) { if (c && tools.indexOf(c.t) >= 0) n++; });
+  return n;
+}
+function startTutorial() {
+  tutStep = 0;
+  tutBase = tutCount(TUT_STEPS[0].tools);
+}
+function tutTick() {
+  if (tutStep < 0 || !S) return;
+  if (tutCount(TUT_STEPS[tutStep].tools) > tutBase) {
+    tutStep++;
+    sfx('success');
+    if (tutStep >= TUT_STEPS.length) {
+      tutStep = -1;
+      toast(t('tutDone'));
+    } else tutBase = tutCount(TUT_STEPS[tutStep].tools);
+  }
+}
+function drawTutorial() {
+  if (tutStep < 0) return;
+  var step = TUT_STEPS[tutStep];
+  var bw = Math.min(600, (palOpen ? VP.w : W) - 24), bx = ((palOpen ? VP.w : W) - bw) / 2;
+  var by = VP.y + 86;
+  ctx.fillStyle = 'rgba(11,50,70,.95)'; rr(bx, by, bw, 62, 14); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,217,77,.9)'; ctx.lineWidth = 2;
+  rr(bx, by, bw, 62, 14); ctx.stroke();
+  txt('🎓 ' + t('tutTitle') + ' ' + (tutStep + 1) + '/5', bx + 14, by + 22,
+      13, '#ffd94d', 'left', '900');
+  var ready = step.tools.indexOf(selTool) >= 0;
+  txt(ready ? t('tutTapTile') : t(step.key), bx + 14, by + 46, 14.5, '#fff',
+      'left', '800');
+  drawBtn('tut:skip', bx + bw - 104, by + 9, 92, 44, t('tutSkip'),
+          { bg: '#43545e', size: 13 });
+  /* highlight berdenyut + panah pada tombol sasaran */
+  var targetId = null;
+  if (ready) targetId = null;
+  else if (!palOpen) targetId = 'build:open2';
+  else {
+    for (var i = 0; i < step.tools.length; i++)
+      if (BTN.some(function (b) { return b.id === 'tool:' + step.tools[i]; }))
+        targetId = 'tool:' + step.tools[i];
+    if (!targetId) targetId = 'page:1';
+  }
+  var pulse = 0.55 + 0.45 * Math.sin(performance.now() / 180);
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,217,77,' + pulse.toFixed(2) + ')';
+  ctx.lineWidth = 4;
+  if (targetId) {
+    var tb = null;
+    BTN.forEach(function (b) { if (b.id === targetId) tb = b; });
+    if (tb) {
+      rr(tb.x - 4, tb.y - 4, tb.w + 8, tb.h + 8, 14); ctx.stroke();
+      var ax = tb.x + tb.w / 2, ay = tb.y - 16 - 6 * pulse;
+      ctx.fillStyle = 'rgba(255,217,77,' + pulse.toFixed(2) + ')';
+      ctx.beginPath();
+      ctx.moveTo(ax - 11, ay - 12); ctx.lineTo(ax + 11, ay - 12);
+      ctx.lineTo(ax, ay + 2); ctx.closePath(); ctx.fill();
+    }
+  } else {
+    rr(4, VP.y + 110, (palOpen ? VP.w : W) - 8, VP.h - 114, 14); ctx.stroke();
+  }
+  ctx.restore();
+}
+
 /* ---------------- game flow ---------------- */
 function newGame(slot) {
   var nm = '';
@@ -1019,7 +1115,7 @@ function newGame(slot) {
   resetLife(); camHome();
   refresh(); writeSlot(slot);
   screen = 'play';
-  toast(t('startTip'));
+  startTutorial();
 }
 function startPlay(slot) {
   audioInit();
@@ -1028,7 +1124,7 @@ function startPlay(slot) {
     S = Object.assign(defaultState(saved.name), saved);
     curSlot = slot; selTool = 'inspect'; selCell = -1; evModal = null; palOpen = false; inspectOpen = false; utilView = false; ghostIdx = -1;
     resetLife(); camHome();
-    refresh(); screen = 'play';
+    refresh(); screen = 'play'; tutStep = -1;
   } else newGame(slot);
 }
 
@@ -1037,25 +1133,33 @@ var cv = document.getElementById('cv');
 var ctx = cv.getContext('2d');
 var glcv = document.getElementById('gl');
 var view = { scale: 1, offX: 0, offY: 0, dpr: 1 };
+var lastCw = 0, lastCh = 0;   /* ukuran viewport terakhir (deteksi basi) */
 function resize() {
   var dpr = Math.min(GFX.dprCap, window.devicePixelRatio || 1);
-  var vv = window.visualViewport;
-  var cw = vv ? vv.width : window.innerWidth;
-  var ch = vv ? vv.height : window.innerHeight;
+  var cw = cv.clientWidth || window.innerWidth || 0;
+  var ch = cv.clientHeight || window.innerHeight || 0;
+  lastCw = cw; lastCh = ch;
   PHYS_PORTRAIT = ch > cw;
   LAND = true;
-  W = 760; H = 420;
-  VP.y = 96;
+  H = 420;
+  /* lebar logis mengikuti aspek nyata: 16:9 -> 747, 20:9 -> 933,
+     21:9 -> 980; portrait (layar putar) tetap 760 letterbox */
+  W = PHYS_PORTRAIT ? 760
+    : Math.max(700, Math.min(1020, Math.round(420 * cw / Math.max(1, ch))));
+  VP.y = 46;
   VP.w = W;
-  SHEET_Y = 96;
+  SHEET_Y = 64;
   [cv, glcv].forEach(function (c) {
     c.width = Math.round(cw * dpr); c.height = Math.round(ch * dpr);
-    c.style.width = cw + 'px'; c.style.height = ch + 'px';
+    c.style.width = ''; c.style.height = '';
   });
   var s = Math.min(cw / W, ch / H);
   view = { scale: s, offX: (cw - W * s) / 2, offY: (ch - H * s) / 2, dpr: dpr };
 }
 window.addEventListener('resize', resize);
+window.addEventListener('orientationchange', function () {
+  resize(); setTimeout(resize, 80); setTimeout(resize, 300);
+});
 if (window.visualViewport) window.visualViewport.addEventListener('resize', resize);
 resize();
 function toLogical(cx, cy) {
@@ -1238,6 +1342,13 @@ function dispatch(id) {
   var p = id.split(':');
   if (id === 'help') { helpFrom = screen; screen = 'help'; return; }
   if (id === 'back') { screen = screen === 'profile' ? 'lobby' : helpFrom; return; }
+  if (id === 'tut:skip') { tutStep = -1; return; }
+  if (id === 'mission') { missionOpen = !missionOpen; return; }
+  if (id === 'tax:toggle') { taxOpen = !taxOpen; return; }
+  if (id === 'tut:replay') {
+    if (S) { screen = 'play'; palOpen = false; inspectOpen = false; startTutorial(); }
+    return;
+  }
   if (id === 'lang') { setLang(LANG === 'id' ? 'en' : 'id'); return; }
   if (id === 'sound') { settings.sound = !settings.sound; saveSettings(); if (settings.sound) audioInit(); return; }
   if (id === 'music') { setMusic(!settings.music); if (settings.music) audioInit(); return; }
@@ -4008,7 +4119,8 @@ function drawRotateScreen() {
   g.addColorStop(0, '#7dd3fc'); g.addColorStop(1, '#166534');
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = 'rgba(11,50,70,.55)';
-  [70, 130, 210, 300, 420, 520, 620].forEach(function (x, i) {
+  [0.09, 0.17, 0.28, 0.40, 0.55, 0.68, 0.82].forEach(function (fx, i) {
+    var x = fx * W;
     var bh = 60 + (i * 37) % 90;
     ctx.fillRect(x, H - bh, 64, bh);
   });
@@ -4071,50 +4183,54 @@ function tryOrientationLock() {
 }
 function drawLobbyLand() {
   ctx.fillStyle = 'rgba(8,36,52,.18)'; ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = 'rgba(11,50,70,.88)'; rr(16, 16, 348, 104, 16); ctx.fill();
+  var SX = W - 380, LW = SX - 32, LC = 16 + LW / 2;
+  ctx.fillStyle = 'rgba(11,50,70,.88)'; rr(16, 16, LW, 104, 16); ctx.fill();
   ctx.strokeStyle = 'rgba(255,255,255,.20)'; ctx.lineWidth = 1;
-  rr(16, 16, 348, 104, 16); ctx.stroke();
-  txt('🏙️ ' + t('title'), 190, 56, 30, '#ffd94d', 'center', '900');
-  txt(t('sub') + ' • ' + VERSION + ' • Nusa Creative Network', 190, 86, 12,
+  rr(16, 16, LW, 104, 16); ctx.stroke();
+  txt('🏙️ ' + t('title'), LC, 56, 30, '#ffd94d', 'center', '900');
+  txt(t('sub') + ' • ' + VERSION + ' • Nusa Creative Network', LC, 86, 12,
       '#cfe9ff', 'center', '700');
-  drawProfileCard(16, 132, 348, 76);
-  ctx.fillStyle = 'rgba(11,50,70,.85)'; rr(16, 220, 348, 34, 17); ctx.fill();
+  drawProfileCard(16, 132, LW, 76);
+  ctx.fillStyle = 'rgba(11,50,70,.85)'; rr(16, 220, LW, 34, 17); ctx.fill();
   txt('🕐 ' + clockText() + ' • ' + t(phaseKey(clockParts().h)) + ' • ' +
-      t('season' + seasonNow()), 190, 238, 14, '#fff', 'center', '800');
-  if (installReady()) drawBtn('install', 16, 264, 348, 50, t('installBtn'),
+      t('season' + seasonNow()), LC, 238, 14, '#fff', 'center', '800');
+  if (installReady()) drawBtn('install', 16, 264, LW, 50, t('installBtn'),
                               { bg: '#1d8a4e', size: 16 });
-  drawBtn('help', 16, 326, 110, 52, t('howto'), { bg: '#1d5f7a', size: 12 });
-  drawBtn('lang', 132, 326, 70, 52, LANG === 'id' ? '🌐 ID' : '🌐 EN',
+  var bw1 = Math.round((LW - 18) * 0.32), bw2 = Math.round((LW - 18) * 0.20),
+      bw3 = Math.round((LW - 18) * 0.21), bw4 = LW - 18 - bw1 - bw2 - bw3;
+  drawBtn('help', 16, 326, bw1, 52, t('howto'), { bg: '#1d5f7a', size: 12 });
+  drawBtn('lang', 22 + bw1, 326, bw2, 52, LANG === 'id' ? '🌐 ID' : '🌐 EN',
           { bg: '#1d5f7a', size: 12 });
-  drawBtn('sound', 208, 326, 72, 52, settings.sound ? '🔊' : '🔇',
+  drawBtn('sound', 28 + bw1 + bw2, 326, bw3, 52, settings.sound ? '🔊' : '🔇',
           { bg: '#1d5f7a', size: 18 });
-  drawBtn('music', 286, 326, 78, 52, settings.music ? '🎵' : '🔇',
+  drawBtn('music', 34 + bw1 + bw2 + bw3, 326, bw4, 52,
+          settings.music ? '🎵' : '🔇',
           { bg: settings.music ? '#1d8a4e' : '#5a6a72', size: 18 });
   var slots = readSlots();
   for (var i = 0; i < 3; i++) {
     var y = 16 + i * 88, s = slots[i];
-    ctx.fillStyle = 'rgba(11,50,70,.9)'; rr(380, y, 364, 78, 14); ctx.fill();
+    ctx.fillStyle = 'rgba(11,50,70,.9)'; rr(SX, y, 364, 78, 14); ctx.fill();
     ctx.strokeStyle = 'rgba(255,255,255,.16)'; ctx.lineWidth = 1;
-    rr(380, y, 364, 78, 14); ctx.stroke();
-    pushBtn('slot:' + i, 380, y, 288, 78);
-    txt(t('slot') + ' ' + (i + 1), 396, y + 24, 15, '#ffd94d', 'left', '800');
+    rr(SX, y, 364, 78, 14); ctx.stroke();
+    pushBtn('slot:' + i, SX, y, 300, 78);
+    txt(t('slot') + ' ' + (i + 1), SX + 16, y + 24, 15, '#ffd94d', 'left', '800');
     if (s) {
       txt('👑 ' + s.name + ' • ' + t('day') + ' ' + s.day + ' • ' + fmt(s.money),
-          396, y + 52, 13, '#fff', 'left');
-      txt(t('cont'), 620, y + 40, 15, '#7be495', 'center', '800');
-      drawBtn('del:' + i, 680, y + 11, 56, 56, '🗑', { bg: '#8c3a34', size: 18 });
+          SX + 16, y + 52, 13, '#fff', 'left');
+      txt(t('cont'), SX + 252, y + 40, 15, '#7be495', 'center', '800');
+      drawBtn('del:' + i, SX + 308, y + 15, 48, 48, '🗑', { bg: '#8c3a34', size: 16 });
     } else {
-      txt(t('empty') + ' — ' + t('newGame'), 396, y + 52, 13, '#cfe9ff', 'left');
-      txt(t('play'), 660, y + 40, 15, '#7be495', 'center', '800');
+      txt(t('empty') + ' — ' + t('newGame'), SX + 16, y + 52, 13, '#cfe9ff', 'left');
+      txt(t('play'), SX + 290, y + 40, 15, '#7be495', 'center', '800');
     }
   }
-  drawBtn('exp', 380, 326, 104, 52, '⬆ ' + t('export_'), { bg: '#2c557f', size: 13 });
-  drawBtn('imp', 488, 326, 104, 52, '⬇ ' + t('import_'), { bg: '#2c557f', size: 13 });
-  drawBtn('gfx', 596, 326, 92, 52,
+  drawBtn('exp', SX, 326, 104, 52, '⬆ ' + t('export_'), { bg: '#2c557f', size: 13 });
+  drawBtn('imp', SX + 108, 326, 104, 52, '⬇ ' + t('import_'), { bg: '#2c557f', size: 13 });
+  drawBtn('gfx', SX + 216, 326, 92, 52,
           '⚙ ' + t('gfx') + '\n' + t(settings.gfx === 'low' ? 'gfxLow'
                                      : settings.gfx === 'high' ? 'gfxHigh' : 'gfxAuto'),
           { bg: '#2c557f', size: 12 });
-  drawBtn('fs', 692, 326, 52, 52, '⛶',
+  drawBtn('fs', SX + 312, 326, 52, 52, '⛶',
           { bg: isFullscreen() ? '#1d8a4e' : '#2c557f', size: 22 });
 }
 function drawLobby() {
@@ -4173,7 +4289,31 @@ function drawLobby() {
           { bg: '#2c557f', size: 12 });
   if (installReady()) drawBtn('install', 100, 198, 220, 52, t('installBtn'), { bg: '#1d8a4e', size: 17 });
 }
+function drawHelpLand() {
+  bg();
+  ctx.fillStyle = 'rgba(11,50,70,.94)'; rr(12, 12, W - 24, H - 24, 16); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 1;
+  rr(12, 12, W - 24, H - 24, 16); ctx.stroke();
+  txt(t('howto'), W / 2, 44, 22, '#ffd94d', 'center', '900');
+  var bx = Math.round(W * 0.56), gw = bx - 72, y = 84;
+  [t('guide1'), t('guide2'), t('guide3'), t('guide4'), t('guide5'), t('guide6')]
+    .forEach(function (ln) {
+      wrapText(ln, gw, 13).forEach(function (w2) {
+        txt(w2, 36, y, 13, '#fff', 'left'); y += 18;
+      });
+      y += 7;
+    });
+  txt(t('build') + ':', bx, 72, 15, '#ffd94d', 'left', '800');
+  BUILDINGS.forEach(function (b, bi) {
+    txt('• ' + t('b_' + b.id) + ' — ' + fmt(b.cost) + ' • ' + t('upkeep') +
+        ' ' + fmt(b.upkeep) + t('perDay'), bx, 94 + bi * 15, 11.5, '#cfe9ff', 'left');
+  });
+  drawBtn('back', 36, H - 64, 180, 48, t('back'), { bg: '#1d5f7a', size: 16 });
+  if (S) drawBtn('tut:replay', 228, H - 64, 200, 48, '🎓 ' + t('tutReplay'),
+                 { bg: '#1d8a4e', size: 14 });
+}
 function drawHelp() {
+  if (LAND) { drawHelpLand(); return; }
   bg();
   var ph = LAND ? H - 96 : 620;
   ctx.fillStyle = 'rgba(6,30,42,.25)'; rr(16, 43, W - 32, ph, 16); ctx.fill();
@@ -4285,34 +4425,29 @@ function drawPlay() {
   gBot.addColorStop(0, '#8fce6e'); gBot.addColorStop(1, '#5da34c');
   ctx.fillStyle = gBot; ctx.fillRect(0, VP.y + VP.h, W, H - VP.y - VP.h);
   /* top bar */
-  ctx.fillStyle = 'rgba(11,50,70,.92)';
-  ctx.beginPath();
-  ctx.moveTo(0, 0); ctx.lineTo(W, 0); ctx.lineTo(W, 38);
-  ctx.quadraticCurveTo(W, 48, W - 10, 48); ctx.lineTo(10, 48);
-  ctx.quadraticCurveTo(0, 48, 0, 38); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = 'rgba(255,217,77,.55)'; ctx.fillRect(10, 46.4, W - 20, 1.6);
-  txt('📅 ' + t('day') + ' ' + S.day, 10, 24, 15, '#fff', 'left', '800');
-  txt('👑 ' + t('rank' + D.rank), 118, 24, 13, '#ffd94d', 'left', '700');
-  drawBtn('pause', W - 204, 0, 48, 48, S.paused ? '▶' : '⏸',
-          { bg: S.paused ? '#b57708' : '#1d5f7a', size: 16 });
-  drawBtn('speed', W - 152, 0, 48, 48, '⏩' + S.speed + 'x', { bg: '#1d5f7a', size: 13 });
-  drawBtn('menu', W - 100, 0, 48, 48, '🏠', { bg: '#1d5f7a', size: 16 });
-  drawBtn('fs', W - 48, 0, 48, 48, '⛶',
-          { bg: isFullscreen() ? '#1d8a4e' : '#1d5f7a', size: 20 });
+  ctx.fillStyle = 'rgba(11,50,70,.92)'; ctx.fillRect(0, 0, W, 44);
+  ctx.fillStyle = 'rgba(255,217,77,.55)'; ctx.fillRect(0, 44, W, 1.6);
+  drawBtn('pause', W - 176, 2, 42, 42, S.paused ? '▶' : '⏸',
+          { bg: S.paused ? '#b57708' : '#1d5f7a', size: 15 });
+  drawBtn('speed', W - 132, 2, 42, 42, '⏩' + S.speed + 'x', { bg: '#1d5f7a', size: 12 });
+  drawBtn('menu', W - 88, 2, 42, 42, '🏠', { bg: '#1d5f7a', size: 15 });
+  drawBtn('fs', W - 44, 2, 42, 42, '⛶',
+          { bg: isFullscreen() ? '#1d8a4e' : '#1d5f7a', size: 19 });
   var chips = [
+    ['📅', '' + S.day, '#fff'],
     ['💰', fmt(S.money), S.money < 0 ? '#ff9a8a' : '#fff'],
     ['👥', '' + D.pop, '#fff'],
     ['⚡', D.powUse + '/' + D.powSupply, D.powDemand > D.powSupply ? '#ff9a8a' : '#fff'],
     ['💧', D.watUse + '/' + D.watSupply, D.watDemand > D.watSupply ? '#ff9a8a' : '#fff'],
-    ['😊', '' + D.happy, D.happy >= 60 ? '#7be495' : '#ffd94d']
+    ['😊', '' + D.happy, D.happy >= 60 ? '#7be495' : '#ffd94d'],
+    ['🕐', clockText() + ' ' + t('season' + (S.season || 0)), '#cfe9ff']
   ];
-  var cw = [118, 62, 78, 78, 60];
+  var cw = [52, 104, 50, 62, 62, 50, 118];
   var cx = 6;
   chips.forEach(function (c, i) {
-    ctx.fillStyle = 'rgba(6,30,42,.22)'; rr(cx, 54.5, cw[i], 40, 11); ctx.fill();
-    ctx.fillStyle = 'rgba(11,50,70,.88)'; rr(cx, 52, cw[i], 40, 11); ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,.16)'; ctx.lineWidth = 1; rr(cx, 52, cw[i], 40, 11); ctx.stroke();
-    txt(c[0] + ' ' + c[1], cx + cw[i] / 2, 72, cw[i] > 100 ? 13 : 14, c[2], 'center', '800');
+    if (cx + cw[i] > W - 184) return;
+    ctx.fillStyle = 'rgba(255,255,255,.10)'; rr(cx, 7, cw[i], 32, 9); ctx.fill();
+    txt(c[0] + ' ' + c[1], cx + cw[i] / 2, 23, 12, c[2], 'center', '800');
     cx += cw[i] + 4;
   });
   var mtxt;
@@ -4320,8 +4455,11 @@ function drawPlay() {
   else if (S.missionIdx < MISSIONS.length) mtxt = '🎯 ' + t('mission') + ': ' + t(MISSIONS[S.missionIdx].key) + '  •  +' + fmt(MISSIONS[S.missionIdx].reward);
   else mtxt = '🏆 ' + t('allMissionsDone');
   if (LAND) {
-    ctx.fillStyle = 'rgba(255,217,77,.95)'; rr(420, 52, W - 426, 40, 11); ctx.fill();
-    txt(mtxt, 420 + (W - 426) / 2, 72, 12.5, '#4a3200', 'center', '800');
+    var mw2 = missionOpen ? Math.min(470, W - 220) : 178;
+    drawBtn('mission', 6, VP.y + 6, mw2, 34,
+            missionOpen ? mtxt : ('🎯 ' + t('mission') + ' ▸'),
+            { bg: 'rgba(255,217,77,.95)', size: missionOpen ? 11.5 : 12.5,
+              fg: '#4a3200' });
   } else {
     ctx.fillStyle = 'rgba(120,84,0,.25)'; rr(6, 98.5, W - 12, 38, 11); ctx.fill();
     ctx.fillStyle = 'rgba(255,217,77,.95)'; rr(6, 96, W - 12, 38, 11); ctx.fill();
@@ -4330,37 +4468,37 @@ function drawPlay() {
   }
   if (S.money < 0) txt('⚠ ' + t('deficit'), W / 2, VP.y + 16, 12, '#a11', 'center', '800');
   drawStatusIcons();
-  ctx.fillStyle = 'rgba(11,50,70,.88)'; rr(6, VP.y + 6, 104, 32, 10); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.lineWidth = 1; rr(6, VP.y + 6, 104, 32, 10); ctx.stroke();
-  txt(t('season' + (S.season || 0)), 58, VP.y + 23, 14, '#fff', 'center', '800');
-  ctx.fillStyle = 'rgba(11,50,70,.88)'; rr(114, VP.y + 6, 132, 32, 10); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.lineWidth = 1; rr(114, VP.y + 6, 132, 32, 10); ctx.stroke();
-  txt('🕐 ' + clockText() + ' • ' + t(phaseKey(clockParts().h)), 180, VP.y + 23, 14, '#fff', 'center', '800');
-  drawBtn('util', 252, VP.y + 6, 104, 36, '🛠 ' + t('utilView'),
-          { bg: utilView ? 'rgba(181,119,8,.95)' : 'rgba(29,95,122,.92)', size: 11 });
+  drawBtn('util', 6, VP.y + 46, 42, 42, '🛠',
+          { bg: utilView ? 'rgba(181,119,8,.95)' : 'rgba(29,95,122,.92)', size: 16 });
   if (life.disaster) {
     ctx.fillStyle = 'rgba(160,30,30,.94)'; rr(W / 2 - 130, VP.y + 44, 260, 34, 10); ctx.fill();
     txt(t('dis_' + life.disaster.type), W / 2, VP.y + 62, 15, '#fff', 'center', '900');
   }
-  if (!life.disaster) {
+  if (!life.disaster && !palOpen) {
     var tr = taxRateOf();
     var tface = tr <= 8 ? '😊' : tr <= 16 ? '😐' : '😠';
-    ctx.fillStyle = 'rgba(11,50,70,.88)'; rr(6, H - 182, 282, 38, 10); ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.lineWidth = 1;
-    rr(6, H - 182, 282, 38, 10); ctx.stroke();
-    drawBtn('tax:-', 10, H - 179, 40, 32, '−',
-            { bg: 'rgba(29,95,122,.95)', size: 20 });
-    txt('💰 ' + t('tax') + ' ' + tr + '% ' + tface + ' +' +
-        fmt(D ? D.taxIncome : 0) + t('perDay'),
-        146, H - 162, 12, '#fff', 'center', '800');
-    drawBtn('tax:+', 244, H - 179, 40, 32, '+',
-            { bg: 'rgba(29,95,122,.95)', size: 18 });
+    drawBtn('tax:toggle', 6, H - 52, 84, 44, '💰 ' + tr + '%',
+            { bg: taxOpen ? '#b57708' : 'rgba(11,50,70,.92)', size: 13 });
+    if (taxOpen) {
+      ctx.fillStyle = 'rgba(11,50,70,.94)'; rr(6, H - 98, 282, 40, 10); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.lineWidth = 1;
+      rr(6, H - 98, 282, 40, 10); ctx.stroke();
+      drawBtn('tax:-', 10, H - 94, 40, 32, '−',
+              { bg: 'rgba(29,95,122,.95)', size: 20 });
+      txt(t('tax') + ' ' + tr + '% ' + tface + ' +' +
+          fmt(D ? D.taxIncome : 0) + t('perDay'),
+          146, H - 78, 12, '#fff', 'center', '800');
+      drawBtn('tax:+', 244, H - 94, 40, 32, '+',
+              { bg: 'rgba(29,95,122,.95)', size: 18 });
+    }
   }
-  drawBtn('zin', W - 56, VP.y + 8, 48, 48, '＋', { bg: 'rgba(29,95,122,.92)', size: 22 });
-  drawBtn('zout', W - 56, VP.y + 62, 48, 48, '−', { bg: 'rgba(29,95,122,.92)', size: 24 });
-  drawBtn('zhome', W - 56, VP.y + 116, 48, 48, '⌂', { bg: 'rgba(29,95,122,.92)', size: 20 });
-  drawBtn('music', W - 56, VP.y + 170, 48, 48, settings.music ? '🎵' : '🔇',
-          { bg: settings.music ? 'rgba(29,138,78,.92)' : 'rgba(90,106,114,.92)', size: 18 });
+  if (!palOpen) {
+    drawBtn('zin', W - 48, VP.y + 6, 42, 42, '＋', { bg: 'rgba(29,95,122,.92)', size: 20 });
+    drawBtn('zout', W - 48, VP.y + 52, 42, 42, '−', { bg: 'rgba(29,95,122,.92)', size: 22 });
+    drawBtn('zhome', W - 48, VP.y + 98, 42, 42, '⌂', { bg: 'rgba(29,95,122,.92)', size: 18 });
+    drawBtn('music', W - 48, VP.y + 144, 42, 42, settings.music ? '🎵' : '🔇',
+            { bg: settings.music ? 'rgba(29,138,78,.92)' : 'rgba(90,106,114,.92)', size: 16 });
+  }
   if (!LAND && !settings.rotateHintSeen && !palOpen && !life.disaster) {
     ctx.fillStyle = 'rgba(11,50,70,.88)'; rr(W / 2 - 150, VP.y + 44, 300, 36, 18);
     ctx.fill();
@@ -4369,25 +4507,28 @@ function drawPlay() {
             { bg: 'rgba(90,106,114,.95)', size: 14 });
   }
   drawGhostOutline();
-  if (palOpen) drawSheet(); else { drawToolbar(); drawBuildBar(); }
+  if (palOpen) drawSheet(); else drawBuildBar();
+  tutTick(); drawTutorial();
   if (evModal) drawModal();
   if (toastMsg && Date.now() < toastUntil) {
-    ctx.fillStyle = 'rgba(6,30,42,.25)'; rr(30, 302.5, W - 60, 40, 12); ctx.fill();
-    ctx.fillStyle = 'rgba(11,50,70,.94)'; rr(30, 300, W - 60, 40, 12); ctx.fill();
-    ctx.strokeStyle = 'rgba(255,217,77,.35)'; ctx.lineWidth = 1; rr(30, 300, W - 60, 40, 12); ctx.stroke();
+    var tw = Math.min(W - 60, 640), tx0 = (W - tw) / 2;
+    ctx.fillStyle = 'rgba(6,30,42,.25)'; rr(tx0, 302.5, tw, 40, 12); ctx.fill();
+    ctx.fillStyle = 'rgba(11,50,70,.94)'; rr(tx0, 300, tw, 40, 12); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,217,77,.35)'; ctx.lineWidth = 1; rr(tx0, 300, tw, 40, 12); ctx.stroke();
     txt(toastMsg, W / 2, 320, 14, '#ffd94d', 'center', '800');
   }
   if (D.broken > 0 && !settings.repairHintSeen && !palOpen) {
-    ctx.fillStyle = 'rgba(120,35,25,.94)'; rr(28, H - 176, W - 56, 38, 12); ctx.fill();
+    var rhw = Math.min(W - 330, 460);
+    ctx.fillStyle = 'rgba(120,35,25,.94)'; rr(300, H - 98, rhw, 38, 12); ctx.fill();
     ctx.strokeStyle = 'rgba(255,217,77,.85)'; ctx.lineWidth = 1.6;
-    rr(28, H - 176, W - 56, 38, 12); ctx.stroke();
-    txt(t('repairHint'), W / 2, H - 156, 13, '#fff', 'center', '800');
+    rr(300, H - 98, rhw, 38, 12); ctx.stroke();
+    txt(t('repairHint'), 300 + rhw / 2, H - 78, 13, '#fff', 'center', '800');
   }
   if (S.paused) {
-    ctx.fillStyle = 'rgba(6,30,42,.28)'; rr(68, VP.y + 94, 284, 56, 16); ctx.fill();
-    ctx.fillStyle = 'rgba(181,119,8,.96)'; rr(68, VP.y + 90, 284, 56, 16); ctx.fill();
+    ctx.fillStyle = 'rgba(6,30,42,.28)'; rr(W / 2 - 142, VP.y + 94, 284, 56, 16); ctx.fill();
+    ctx.fillStyle = 'rgba(181,119,8,.96)'; rr(W / 2 - 142, VP.y + 90, 284, 56, 16); ctx.fill();
     ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 2;
-    rr(68, VP.y + 90, 284, 56, 16); ctx.stroke();
+    rr(W / 2 - 142, VP.y + 90, 284, 56, 16); ctx.stroke();
     txt('⏸ ' + t('paused'), W / 2, VP.y + 112, 20, '#fff', 'center', '900');
     txt(t('pauseHint'), W / 2, VP.y + 134, 13, '#fff7d6', 'center', '700');
   }
@@ -4407,7 +4548,9 @@ function infoLines() {
     if (def.pop) effect.push('👥 ' + def.pop);
     if (def.jobs) effect.push('💼 ' + def.jobs);
     if (def.income) effect.push('💰 +' + fmt(def.income) + t('perDay'));
-    return [toolIcon(cell.t) + ' ' + t('b_' + cell.t), stat, effect.join(' • ')];
+    var half = Math.ceil(effect.length / 2);
+    return [toolIcon(cell.t) + ' ' + t('b_' + cell.t), stat,
+            effect.slice(0, half).join(' • '), effect.slice(half).join(' • ')];
   }
   if (selTool === 'inspect') {
     return ['🔍 ' + t('inspect') + ': ' + t('guide1'),
@@ -4444,37 +4587,37 @@ function drawSheet() {
   /* bar info bangunan terpilih di dalam sheet */
   ctx.fillStyle = inspectOpen && selCell >= 0 && S.grid[selCell] && S.grid[selCell].broken
     ? 'rgba(255,85,68,.20)' : 'rgba(255,255,255,.10)';
-  rr(OX + 12, SHEET_Y + 62, SW - 24, 54, 12); ctx.fill();
+  rr(OX + 12, SHEET_Y + 62, SW - 24, 66, 12); ctx.fill();
   ctx.strokeStyle = inspectOpen && selCell >= 0 && S.grid[selCell] && S.grid[selCell].broken
     ? 'rgba(255,120,100,.75)' : 'rgba(255,255,255,.18)';
-  ctx.lineWidth = 1; rr(OX + 12, SHEET_Y + 62, SW - 24, 54, 12); ctx.stroke();
+  ctx.lineWidth = 1; rr(OX + 12, SHEET_Y + 62, SW - 24, 66, 12); ctx.stroke();
   var lines = infoLines();
   lines.forEach(function (ln, i) {
     if (lines.length > 2)
-      txt(ln, OX + 22, SHEET_Y + 78 + i * 16, i === 0 ? 13 : 11.5, '#fff', 'left', i ? '600' : '800');
+      txt(ln, OX + 22, SHEET_Y + 80 + i * 15, i === 0 ? 13 : 11.5, '#fff', 'left', i ? '600' : '800');
     else
-      txt(ln, OX + 22, SHEET_Y + 80 + i * 22, 13, '#fff', 'left', i ? '600' : '800');
+      txt(ln, OX + 22, SHEET_Y + 88 + i * 22, 13, '#fff', 'left', i ? '600' : '800');
   });
   if (inspectOpen && selCell >= 0 && S.grid[selCell]) {
     if (S.grid[selCell].broken) {
-      drawBtn('act:repair', OX + 196, SHEET_Y + 65, 88, 48,
+      drawBtn('act:repair', OX + 196, SHEET_Y + 71, 88, 48,
               '🔧 ' + t('repair') + '\nRp 1.000', { bg: '#b57708', size: 12 });
-      drawBtn('act:demolish', OX + SW - 100, SHEET_Y + 65, 88, 48,
+      drawBtn('act:demolish', OX + SW - 100, SHEET_Y + 71, 88, 48,
               '🧨 ' + t('demolish'), { bg: '#8c3a34', size: 12 });
     } else {
-      drawBtn('act:demolish', OX + SW - 124, SHEET_Y + 65, 112, 48,
+      drawBtn('act:demolish', OX + SW - 124, SHEET_Y + 71, 112, 48,
               '🧨 ' + t('demolish'), { bg: '#8c3a34', size: 12 });
     }
   }
   /* grid palet 4x2 + panah halaman, semua di dalam sheet */
   var per = 8, pages = Math.ceil(TOOLS.length / per), start = palPage * per;
-  var gy0 = SHEET_Y + 124;
+  var gy0 = SHEET_Y + 136;
   for (var i = 0; i < per; i++) {
     var id = TOOLS[start + i]; if (!id) break;
     var colI = i % 4, row = (i / 4) | 0;
-    var x = OX + 52 + colI * 79, y = gy0 + row * 70;
+    var x = OX + 46 + colI * 75, y = gy0 + row * 70;
     var afford = id !== 'inspect' && id !== 'demolish' ? S.money >= BDEF[id].cost : true;
-    drawBtn('tool:' + id, x, y, 75, 66,
+    drawBtn('tool:' + id, x, y, 71, 66,
       toolLabel(id) + (id !== 'inspect' && id !== 'demolish' ? '\n' + fmt(BDEF[id].cost).replace('Rp ', '') : ''),
       { bg: selTool === id ? '#b57708' : (afford ? '#1d5f7a' : '#5a6a72'), sel: selTool === id, size: 11 });
   }
@@ -4493,8 +4636,8 @@ function drawBuildBar() {
   var label = selTool === 'inspect' ? '🔍 ' + t('inspect')
     : selTool === 'demolish' ? '🧨 ' + t('demolish')
     : toolIcon(selTool) + ' ' + t('b_' + selTool) + ' • ' + fmt(BDEF[selTool].cost);
-  drawBtn('build:open', 12, H - 128, 224, 56, label, { bg: 'rgba(11,50,70,.92)', size: 14 });
-  drawBtn('build:open2', W - 172, H - 128, 160, 56, t('buildOpen'), { bg: '#1d8a4e', size: 19 });
+  drawBtn('build:open', 96, H - 52, 196, 44, label, { bg: 'rgba(11,50,70,.92)', size: 14 });
+  drawBtn('build:open2', W - 144, H - 56, 136, 48, t('buildOpen'), { bg: '#1d8a4e', size: 19 });
 }
 function drawGhostOutline() {
   if (palOpen || ghostIdx < 0 || ghostIdx >= GRID * GRID) return;
@@ -4521,6 +4664,9 @@ var lastRender = 0;
 function frame(ts) {
   requestAnimationFrame(frame);
   if (document.hidden) { lastFrame = ts; return; }
+  var cwNow = cv.clientWidth || window.innerWidth || 0;
+  var chNow = cv.clientHeight || window.innerHeight || 0;
+  if (Math.abs(cwNow - lastCw) > 1 || Math.abs(chNow - lastCh) > 1) resize();
   var cap = screen === 'lobby' ? Math.min(30, GFX.fpsCap) : GFX.fpsCap;
   if (ts - lastRender < 1000 / cap - 1) return;
   var rawDt = ts - (lastFrame || ts);
@@ -4531,7 +4677,7 @@ function frame(ts) {
      meleset dari petak yang disentuh selama transisi sheet */
   if (LAND) {
     VP.w = (screen === 'play' && palOpen) ? W - 392 : W;
-    VP.h = H - VP.y - 56;
+    VP.h = H - VP.y;
   } else {
     VP.w = W;
     VP.h = (screen === 'play' && palOpen) ? SHEET_Y - VP.y : 560;
@@ -4636,6 +4782,9 @@ try {
     get settings() { return settings; },
     get LAND() { return LAND; }, get W() { return W; }, get H() { return H; },
     get PHYS_PORTRAIT() { return PHYS_PORTRAIT; },
+    get view() { return view; },
+    get tutStep() { return tutStep; }, set tutStep(v) { tutStep = v; },
+    startTutorial: startTutorial,
     get glOk() { return !!gl; }
   };
 } catch (e) {}
