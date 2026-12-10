@@ -28,15 +28,15 @@
 <script>
 'use strict';
 /* ============================================================
-   KOTA NUSA 3D — CITY BUILDER  v1.2
+   KOTA NUSA 3D — CITY BUILDER  v1.3
    Nusa Creative Network. Standalone 3D edition: full WebGL city
    (orbit camera, volumetric buildings, shadows, living streets)
    with the same city-builder mechanics as the 2.5D edition, but
    its OWN save slots and NCITY3D1- save codes. Single file,
    no libraries, works offline as a PWA.
    ============================================================ */
-var VERSION = 'v1.2';
-var CACHE_TAG = 'kotanusa3d-v2';
+var VERSION = 'v1.3';
+var CACHE_TAG = 'kotanusa3d-v4';
 var W = 420, H = 760;              /* logical resolution */
 var GRID = 20;  /* 20x20 sejak v1.1; save 16x16 dimigrasikan ke tengah */                     /* 16 x 16 tiles (v1.0/v1.1 saves: 12x12, migrated) */
 var VP = { x: 0, y: 136, w: W, h: 334 };  /* 3D city viewport (logical px) */
@@ -51,7 +51,7 @@ var STR = {
   id: {
     title: 'KOTA NUSA', sub: '3D City Builder', play: '▶ Main', cont: '▶ Lanjut',
     newGame: 'Game Baru', slot: 'Slot', empty: 'Kosong', day: 'Hari', howto: '❓ Cara Main',
-    code: '💾 Kode Save', export_: 'Ekspor', import_: 'Impor', del: 'Hapus', installBtn: '📲 Install Aplikasi', season0: '🌸 Semi', season1: '☀️ Panas', season2: '🍂 Gugur', season3: '❄️ Salju', phaseMorning: '🌅 Pagi', phaseMidday: '☀️ Siang', phaseAfternoon: '🌇 Sore', phaseNight: '🌙 Malam', buildOpen: '🔨 Bangun', sheetHint: 'Pilih bangunan, lalu ketuk petak di kota', dis_quake: '⚠️ GEMPA! Warga panik!', dis_fire: '🔥 KEBAKARAN! Warga panik!', dis_flood: '🌊 BANJIR! Warga mengungsi!', dis_storm: '⛈️ BADAI! Warga berlindung!', dis_over: '✅ Bencana lewat, warga lega. Perbaiki yang rusak ya!',
+    code: '💾 Kode Save', export_: 'Ekspor', import_: 'Impor', del: 'Hapus', installBtn: '📲 Install Aplikasi', season0: '🌸 Semi', season1: '☀️ Panas', season2: '🍂 Gugur', season3: '❄️ Salju', phaseMorning: '🌅 Pagi', phaseMidday: '☀️ Siang', phaseAfternoon: '🌇 Sore', phaseNight: '🌙 Malam', buildOpen: '🔨 Bangun', sheetHint: 'Pilih bangunan, lalu ketuk petak di kota', dis_quake: '⚠️ GEMPA! Warga panik!', dis_fire: '🔥 KEBAKARAN! Warga panik!', dis_flood: '🌊 BANJIR! Warga mengungsi!', dis_storm: '⛈️ BADAI! Warga berlindung!', dis_over: '✅ Bencana lewat, warga lega. Perbaiki yang rusak ya!', repairHint: '🔧 Tap bangunan rusak untuk memperbaikinya', repairNotEnough: 'Uang tidak cukup untuk repair (butuh Rp 1.000)!', constructing: 'Sedang dibangun', pauseHint: 'Ketuk ▶ untuk lanjut', utilView: 'Lihat Jaringan', utilOn: 'Mode jaringan: pipa bawah tanah terlihat', utilOff: 'Mode normal',
     mayor: 'Walikota', money: 'Uang', pop: 'Warga', power: 'Listrik', water: 'Air', happy: 'Senang',
     build: 'BANGUN', inspect: 'Info', demolish: 'Bongkar', repair: 'Perbaiki',
     cost: 'Biaya', upkeep: 'Operasional', perDay: '/hari', need: 'Butuh', produces: 'Hasil',
@@ -67,18 +67,16 @@ var STR = {
     delConfirm: 'Hapus slot ini?', back: '‹ Kembali', menu: 'Menu', sound: 'Suara',
     guide1: '1. Bangun Jalan, lalu Rumah di samping jalan.',
     guide2: '2. Rumah butuh Listrik (Pembangkit/Solar) & Air (Menara Air).',
-    guide3: '3. Warung & Kantor memberi pekerjaan + pemasukan pajak.',
+    guide3: '3. Pajak Rp 20/warga/hari. Warung +Rp 400 & Kantor +Rp 900/hari; operasional utilitas ringan.',
     guide4: '4. Taman, sekolah, polisi, damkar, klinik & universitas membuat warga senang dan aman.',
     guide5: '5. Selesaikan misi untuk naik pangkat Walikota!',
-    guide6: '6. Seret satu jari untuk memutar kamera 3D; cubit untuk zoom, seret dua jari untuk menggeser, ⌂ untuk kembali ke tengah.',
+    guide6: '6. Seret untuk memutar kamera; cubit untuk zoom. Ketuk bangunan untuk info/repair. Tombol Lihat Jaringan menampilkan pipa bawah tanah.',
     startTip: 'Mulai: bangun Pembangkit, Menara Air, Jalan, lalu 3 Rumah.',
     deficit: 'Kas minus! Kurangi bangunan atau tambah pemasukan.',
     ev_park_t: 'Permintaan Warga', ev_park_b: 'Warga meminta taman baru. Bangun 1 Taman dalam 5 hari untuk hadiah Rp 3.000.',
     ev_park_done: 'Taman selesai! Warga senang, hadiah Rp 3.000.',
     ev_break_t: 'Kerusakan Utilitas!', ev_break_b: 'Sebuah bangunan utilitas rusak dan berhenti bekerja. Ketuk bangunan itu lalu Perbaiki (Rp 1.000).',
-    ev_donate_t: 'Donasi Pengusaha', ev_donate_b: 'Pengusaha lokal menyumbang Rp 2.500 untuk kas kota. Terima kasih!',
-    ev_fest_t: 'Festival Kota?', ev_fest_b: 'Adakan festival seharga Rp 1.500? Kebahagiaan +12 selama 3 hari.',
-    ev_fest_done: 'Festival meriah! Warga bahagia.',
+    ev_donate_t: 'Donasi Pengusaha', ev_donate_b: 'Pengusaha lokal menyumbang Rp 5.000 untuk kas kota. Terima kasih!',
     questPark: 'Misi warga: bangun Taman',
     b_road: 'Jalan', b_house: 'Rumah', b_apart: 'Apartemen', b_warung: 'Warung', b_office: 'Kantor',
     b_park: 'Taman', b_power: 'Pembangkit', b_solar: 'Panel Surya', b_water: 'Menara Air',
@@ -92,7 +90,7 @@ var STR = {
   en: {
     title: 'KOTA NUSA', sub: '3D City Builder', play: '▶ Play', cont: '▶ Continue',
     newGame: 'New Game', slot: 'Slot', empty: 'Empty', day: 'Day', howto: '❓ How to Play',
-    code: '💾 Save Code', export_: 'Export', import_: 'Import', del: 'Delete', installBtn: '📲 Install App', season0: '🌸 Spring', season1: '☀️ Summer', season2: '🍂 Autumn', season3: '❄️ Winter', phaseMorning: '🌅 Morning', phaseMidday: '☀️ Midday', phaseAfternoon: '🌇 Afternoon', phaseNight: '🌙 Night', buildOpen: '🔨 Build', sheetHint: 'Pick a building, then tap a tile in the city', dis_quake: '⚠️ EARTHQUAKE! Citizens panic!', dis_fire: '🔥 FIRE! Citizens panic!', dis_flood: '🌊 FLOOD! Citizens evacuate!', dis_storm: '⛈️ STORM! Citizens take shelter!', dis_over: '✅ Disaster over, citizens relieved. Repair the damage!',
+    code: '💾 Save Code', export_: 'Export', import_: 'Import', del: 'Delete', installBtn: '📲 Install App', season0: '🌸 Spring', season1: '☀️ Summer', season2: '🍂 Autumn', season3: '❄️ Winter', phaseMorning: '🌅 Morning', phaseMidday: '☀️ Midday', phaseAfternoon: '🌇 Afternoon', phaseNight: '🌙 Night', buildOpen: '🔨 Build', sheetHint: 'Pick a building, then tap a tile in the city', dis_quake: '⚠️ EARTHQUAKE! Citizens panic!', dis_fire: '🔥 FIRE! Citizens panic!', dis_flood: '🌊 FLOOD! Citizens evacuate!', dis_storm: '⛈️ STORM! Citizens take shelter!', dis_over: '✅ Disaster over, citizens relieved. Repair the damage!', repairHint: '🔧 Tap a damaged building to repair it', repairNotEnough: 'Not enough money to repair (needs Rp 1.000)!', constructing: 'Under construction', pauseHint: 'Tap ▶ to resume', utilView: 'View Network', utilOn: 'Network mode: underground pipes visible', utilOff: 'Normal mode',
     mayor: 'Mayor', money: 'Money', pop: 'People', power: 'Power', water: 'Water', happy: 'Happy',
     build: 'BUILD', inspect: 'Info', demolish: 'Demolish', repair: 'Repair',
     cost: 'Cost', upkeep: 'Upkeep', perDay: '/day', need: 'Needs', produces: 'Makes',
@@ -108,18 +106,16 @@ var STR = {
     delConfirm: 'Delete this slot?', back: '‹ Back', menu: 'Menu', sound: 'Sound',
     guide1: '1. Build Roads, then Houses next to a road.',
     guide2: '2. Houses need Power (Plant/Solar) & Water (Water Tower).',
-    guide3: '3. Shops & Offices give jobs + tax income.',
+    guide3: '3. Tax Rp 20/citizen/day. Shops +Rp 400 & Offices +Rp 900/day; utility upkeep is light.',
     guide4: '4. Parks, schools, police, fire station, clinic & university keep citizens happy and safe.',
     guide5: '5. Finish missions to climb the Mayor ranks!',
-    guide6: '6. Drag one finger to orbit the 3D camera; pinch to zoom, two-finger drag to pan, ⌂ to recenter.',
+    guide6: '6. Drag to orbit; pinch to zoom. Tap a building for info/repair. View Network shows underground pipes.',
     startTip: 'Start: build a Power Plant, Water Tower, Road, then 3 Houses.',
     deficit: 'Treasury in the red! Cut buildings or raise income.',
     ev_park_t: 'Citizen Request', ev_park_b: 'Citizens ask for a new park. Build 1 Park within 5 days for a Rp 3.000 reward.',
     ev_park_done: 'Park done! Citizens are happy, Rp 3.000 reward.',
     ev_break_t: 'Utility Breakdown!', ev_break_b: 'A utility building broke down and stopped working. Tap it, then Repair (Rp 1.000).',
-    ev_donate_t: 'Business Donation', ev_donate_b: 'A local business donates Rp 2.500 to the city treasury. Thank you!',
-    ev_fest_t: 'City Festival?', ev_fest_b: 'Hold a festival for Rp 1.500? Happiness +12 for 3 days.',
-    ev_fest_done: 'Great festival! Citizens are happy.',
+    ev_donate_t: 'Business Donation', ev_donate_b: 'A local business donates Rp 5.000 to the city treasury. Thank you!',
     questPark: 'Citizen quest: build a Park',
     b_road: 'Road', b_house: 'House', b_apart: 'Apartment', b_warung: 'Shop', b_office: 'Office',
     b_park: 'Park', b_power: 'Power Plant', b_solar: 'Solar Panel', b_water: 'Water Tower',
@@ -139,21 +135,21 @@ function fmt(n) { return 'Rp ' + Math.round(n).toString().replace(/\B(?=(\d{3})+
 /* pow/wat: + produces, - consumes. pop: residents. jobs: workplaces. */
 var BUILDINGS = [
   { id: 'road',     cost: 100,  upkeep: 0,   pow: 0,   wat: 0,   pop: 0,  jobs: 0 },
-  { id: 'house',    cost: 1000, upkeep: 10,  pow: -1,  wat: -1,  pop: 4,  jobs: 0 },
-  { id: 'apart',    cost: 3500, upkeep: 40,  pow: -4,  wat: -4,  pop: 16, jobs: 0 },
-  { id: 'warung',   cost: 2000, upkeep: 30,  pow: -2,  wat: -1,  pop: 0,  jobs: 3,  income: 250 },
-  { id: 'office',   cost: 5000, upkeep: 60,  pow: -5,  wat: -2,  pop: 0,  jobs: 10, income: 600 },
-  { id: 'park',     cost: 800,  upkeep: 10,  pow: 0,   wat: 0,   pop: 0,  jobs: 0 },
-  { id: 'power',    cost: 4000, upkeep: 80,  pow: 30,  wat: 0,   pop: 0,  jobs: 0 },
-  { id: 'solar',    cost: 2500, upkeep: 30,  pow: 12,  wat: 0,   pop: 0,  jobs: 0 },
-  { id: 'water',    cost: 3000, upkeep: 50,  pow: 0,   wat: 30,  pop: 0,  jobs: 0 },
-  { id: 'school',   cost: 4500, upkeep: 70,  pow: -3,  wat: -2,  pop: 0,  jobs: 4 },
-  { id: 'hospital', cost: 7000, upkeep: 100, pow: -6,  wat: -4,  pop: 0,  jobs: 6 },
-  { id: 'police',   cost: 3500, upkeep: 60,  pow: -3,  wat: -1,  pop: 0,  jobs: 6 },
-  { id: 'fire',     cost: 4000, upkeep: 70,  pow: -3,  wat: -2,  pop: 0,  jobs: 6 },
-  { id: 'clinic',   cost: 2500, upkeep: 40,  pow: -2,  wat: -2,  pop: 0,  jobs: 4 },
-  { id: 'university', cost: 9000, upkeep: 150, pow: -8, wat: -4, pop: 0,  jobs: 14 },
-  { id: 'istana',   cost: 25000, upkeep: 300, pow: -10, wat: -6, pop: 0,  jobs: 20 }
+  { id: 'house',    cost: 1000, upkeep: 5,  pow: -1,  wat: -1,  pop: 4,  jobs: 0 },
+  { id: 'apart',    cost: 3500, upkeep: 20,  pow: -4,  wat: -4,  pop: 16, jobs: 0 },
+  { id: 'warung',   cost: 2000, upkeep: 20,  pow: -2,  wat: -1,  pop: 0,  jobs: 3,  income: 400 },
+  { id: 'office',   cost: 5000, upkeep: 40,  pow: -5,  wat: -2,  pop: 0,  jobs: 10, income: 900 },
+  { id: 'park',     cost: 800,  upkeep: 5,  pow: 0,   wat: 0,   pop: 0,  jobs: 0 },
+  { id: 'power',    cost: 4000, upkeep: 50,  pow: 30,  wat: 0,   pop: 0,  jobs: 0 },
+  { id: 'solar',    cost: 2500, upkeep: 15,  pow: 12,  wat: 0,   pop: 0,  jobs: 0 },
+  { id: 'water',    cost: 3000, upkeep: 30,  pow: 0,   wat: 30,  pop: 0,  jobs: 0 },
+  { id: 'school',   cost: 4500, upkeep: 40,  pow: -3,  wat: -2,  pop: 0,  jobs: 4 },
+  { id: 'hospital', cost: 7000, upkeep: 60, pow: -6,  wat: -4,  pop: 0,  jobs: 6 },
+  { id: 'police',   cost: 3500, upkeep: 35,  pow: -3,  wat: -1,  pop: 0,  jobs: 6 },
+  { id: 'fire',     cost: 4000, upkeep: 40,  pow: -3,  wat: -2,  pop: 0,  jobs: 6 },
+  { id: 'clinic',   cost: 2500, upkeep: 25,  pow: -2,  wat: -2,  pop: 0,  jobs: 4 },
+  { id: 'university', cost: 9000, upkeep: 90, pow: -8, wat: -4, pop: 0,  jobs: 14 },
+  { id: 'istana',   cost: 25000, upkeep: 180, pow: -10, wat: -6, pop: 0,  jobs: 20 }
 ];
 var BDEF = {}; BUILDINGS.forEach(function (b) { BDEF[b.id] = b; });
 var PRODUCERS = { power: 1, solar: 1, water: 1 };
@@ -185,7 +181,7 @@ function rankIdx(pop) { var r = 0; for (var i = 0; i < RANK_POP.length; i++) if 
 var screen = 'lobby';           /* lobby | play | help */
 var S = null;                   /* current game state */
 var curSlot = 0;
-var settings = { lang: 'id', sound: true, music: true };
+var settings = { lang: 'id', sound: true, music: true, repairHintSeen: false };
 var selTool = 'inspect';        /* inspect | demolish | building id */
 var selCell = -1;               /* inspected cell index */
 var palPage = 0;
@@ -199,7 +195,7 @@ function defaultState(name) {
     grid: new Array(GRID * GRID).fill(null), seq: 0,
     missionIdx: 0, speed: 1, paused: false,
     quest: null,            /* {type:'park', deadline:day} */
-    festUntil: 0,           /* day until which festival bonus lasts */
+    lastBreakDay: -999,     /* cooldown kerusakan acak utilitas */
     lastIncome: 0, lastExpense: 0, totalEarned: 0
   };
 }
@@ -213,8 +209,8 @@ function readStore() {
 }
 function writeStore(st) { try { localStorage.setItem(SAVE_KEY, JSON.stringify(st)); } catch (e) {} }
 function readSlots() { return [readSlot(0), readSlot(1), readSlot(2)]; }
-function saveSettings() { var st = readStore(); st.settings = { lang: LANG, sound: settings.sound, music: settings.music }; writeStore(st); }
-function loadSettings() { var st = readStore(); if (st.settings) { LANG = st.settings.lang || 'id'; settings.sound = st.settings.sound !== false; settings.music = st.settings.music !== false; } }
+function saveSettings() { var st = readStore(); st.settings = { lang: LANG, sound: settings.sound, music: settings.music, repairHintSeen: !!settings.repairHintSeen }; writeStore(st); }
+function loadSettings() { var st = readStore(); if (st.settings) { LANG = st.settings.lang || 'id'; settings.sound = st.settings.sound !== false; settings.music = st.settings.music !== false; settings.repairHintSeen = !!st.settings.repairHintSeen; } }
 function writeSlot(i) { if (!S) return; var st = readStore(); st.slots[i] = S; writeStore(st); }
 function readSlot(i) {
   var st = readStore(), s = st.slots[i];
@@ -397,7 +393,9 @@ function recompute() {
   for (var i = 0; i < S.grid.length; i++) {
     var c = S.grid[i];
     if (!c) continue;
-    if (c.construct) { c.on = false; c.why = 'build'; continue; }
+    if (c.construct) {
+      c.on = false; c.why = 'build'; c.powOn = false; c.watOn = false; continue;
+    }
     d.counts[c.t]++;
     d.upkeep += BDEF[c.t].upkeep;
     cells.push({ idx: i, c: c });
@@ -415,15 +413,18 @@ function recompute() {
   var powLeft = d.powSupply, watLeft = d.watSupply;
   cells.forEach(function (e) {
     var def = BDEF[e.c.t], c = e.c;
-    c.on = false; c.why = '';
+    c.on = false; c.why = ''; c.powOn = false; c.watOn = false;
     if (c.broken) { c.why = 'broken'; return; }
-    if (PRODUCERS[e.c.t] || e.c.t === 'road' || e.c.t === 'park') { c.on = true; }
+    if (PRODUCERS[e.c.t] || e.c.t === 'road' || e.c.t === 'park') {
+      c.on = true; c.powOn = def.pow > 0; c.watOn = def.wat > 0;
+    }
     else {
       if (NEEDS_ROAD[e.c.t] && !hasRoadAccess(e.idx)) { c.why = 'road'; d.inactive++; return; }
       var needP = -Math.min(0, def.pow), needW = -Math.min(0, def.wat);
       if (needP > powLeft) { c.why = 'power'; d.inactive++; return; }
       if (needW > watLeft) { c.why = 'water'; d.inactive++; return; }
       powLeft -= needP; watLeft -= needW;
+      c.powOn = needP > 0; c.watOn = needW > 0;
       c.on = true;
     }
     if (c.on) {
@@ -454,7 +455,6 @@ function recompute() {
     if (needJobs > 0) h += Math.min(1, d.jobs / needJobs) * 12;
     if (d.powDemand > d.powSupply || d.watDemand > d.watSupply) h -= 22;
     if (d.inactive > 2) h -= 8;
-    if (S.festUntil && S.day <= S.festUntil) h += 12;
   }
   d.happy = Math.max(0, Math.min(100, Math.round(h)));
   d.rank = rankIdx(d.pop);
@@ -492,9 +492,16 @@ function demolish(idx) {
 }
 function repair(idx) {
   if (!S || !S.grid[idx] || !S.grid[idx].broken) return false;
-  if (S.money < 1000) { toast(t('notEnough')); sfx('error'); return false; }
+  if (S.money < 1000) { toast(t('repairNotEnough')); sfx('error'); return false; }
   S.money -= 1000; S.grid[idx].broken = false;
-  refresh(); toast(t('repaired')); sfx('success'); writeSlot(curSlot);
+  refresh(); toast(t('repaired')); sfx('success');
+  settings.repairHintSeen = true; saveSettings();
+  if (typeof life !== 'undefined' && life && life.emotes.length < 6) {
+    life.emotes.push({ txt: '✨', age: 0, life: 1800, ped: null,
+                       fx: (idx % GRID) + 0.5, fy: ((idx / GRID) | 0) + 0.5 });
+    life.emoteTotal++;
+  }
+  writeSlot(curSlot);
   return true;
 }
 
@@ -530,7 +537,7 @@ function dayTick() {
   if (!S) return;
   S.day++; syncSeason();
   refresh();
-  var income = Math.round(D.pop * 12) + D.shopIncome;
+  var income = Math.round(D.pop * 20) + D.shopIncome;
   var expense = D.upkeep;
   S.money += income - expense;
   S.lastIncome = income; S.lastExpense = expense;
@@ -555,35 +562,31 @@ function checkMissions() {
 }
 
 /* ---------------- random events ---------------- */
-var EVENTS = ['park', 'break', 'donate', 'fest'];
+var EVENTS = ['park', 'break', 'donate'];
 function rollEvent() {
   if (!S || evModal || S.day < 3) return;
   if (Math.random() > 0.14) return;
   var kind = EVENTS[(Math.random() * EVENTS.length) | 0];
   if (kind === 'park' && S.quest) return;
   if (kind === 'break') {
+    if (S.day < 15 || S.day - (S.lastBreakDay || -999) < 60 || Math.random() > 0.18) return;
     var utils = [];
     S.grid.forEach(function (c, i) { if (c && PRODUCERS[c.t] && !c.broken) utils.push(i); });
     if (!utils.length) return;
+    S.lastBreakDay = S.day;
     var idx = utils[(Math.random() * utils.length) | 0];
     S.grid[idx].broken = true; refresh();
     evModal = { kind: 'break', title: t('ev_break_t'), body: t('ev_break_b'), buttons: [{ label: t('evOk'), act: 'close' }] };
   } else if (kind === 'park') {
     evModal = { kind: 'park', title: t('ev_park_t'), body: t('ev_park_b'), buttons: [{ label: t('evAccept'), act: 'park_accept' }, { label: t('evDecline'), act: 'close' }] };
   } else if (kind === 'donate') {
-    S.money += 2500;
+    S.money += 5000;
     evModal = { kind: 'donate', title: t('ev_donate_t'), body: t('ev_donate_b'), buttons: [{ label: t('evOk'), act: 'close' }] };
-  } else if (kind === 'fest') {
-    evModal = { kind: 'fest', title: t('ev_fest_t'), body: t('ev_fest_b'), buttons: [{ label: t('evPay') + ' Rp 1.500', act: 'fest_pay' }, { label: t('evDecline'), act: 'close' }] };
   }
   if (evModal) sfx('event');
 }
 function eventAction(act) {
   if (act === 'park_accept') { S.quest = { type: 'park', deadline: S.day + 5 }; }
-  else if (act === 'fest_pay') {
-    if (S.money >= 1500) { S.money -= 1500; S.festUntil = S.day + 3; toast(t('ev_fest_done')); sfx('success'); }
-    else { toast(t('notEnough')); sfx('error'); return; }
-  }
   evModal = null; refresh(); writeSlot(curSlot);
 }
 
@@ -592,7 +595,7 @@ function newGame(slot) {
   var nm = '';
   try { nm = prompt(t('namePrompt'), 'Walikota') || ''; } catch (e) {}
   S = defaultState(nm.trim() || 'Walikota');
-  curSlot = slot; selTool = 'inspect'; selCell = -1; palPage = 0; evModal = null; palOpen = false; ghostIdx = -1;
+  curSlot = slot; selTool = 'inspect'; selCell = -1; palPage = 0; evModal = null; palOpen = false; inspectOpen = false; utilView = false; ghostIdx = -1;
   resetLife(); camHome();
   refresh(); writeSlot(slot);
   screen = 'play';
@@ -603,7 +606,7 @@ function startPlay(slot) {
   var saved = readSlot(slot);
   if (saved) {
     S = Object.assign(defaultState(saved.name), saved);
-    curSlot = slot; selTool = 'inspect'; selCell = -1; evModal = null; palOpen = false; ghostIdx = -1;
+    curSlot = slot; selTool = 'inspect'; selCell = -1; evModal = null; palOpen = false; inspectOpen = false; utilView = false; ghostIdx = -1;
     resetLife(); camHome();
     refresh(); screen = 'play';
   } else newGame(slot);
@@ -686,7 +689,7 @@ function hitBtn(x, y) {
 }
 
 /* palet bangun: bottom sheet tersembunyi, dibuka tombol Bangun (v1.2) */
-var palOpen = false, ghostIdx = -1;
+var palOpen = false, inspectOpen = false, utilView = false, ghostIdx = -1;
 var SHEET_Y = 436;  /* tepi atas sheet; VP kota menyusut sampai sini saat terbuka */
 /* ---------------- orbit camera ---------------- */
 function camHome() { cam3.tx = 10; cam3.tz = 10; cam3.yaw = -0.72; cam3.pitch = 0.88; cam3.dist = 23; }
@@ -758,15 +761,33 @@ function handleTap(lx, ly) {
   audioInit();
   var id = hitBtn(lx, ly);
   if (id) { dispatch(id); return; }
-  if (screen === 'play' && palOpen && ly < SHEET_Y) { palOpen = false; return; }
+  if (screen === 'play' && palOpen && ly < SHEET_Y) {
+    var sheetIdx = (!evModal && ly >= VP.y) ? screenToCell(lx, ly) : -1;
+    if (sheetIdx >= 0 && S.grid[sheetIdx]) gridTap(sheetIdx);
+    else { palOpen = false; inspectOpen = false; }
+    return;
+  }
   if (screen === 'play' && !evModal && ly >= VP.y && ly <= VP.y + VP.h) {
     var idx = screenToCell(lx, ly);
     if (idx >= 0) gridTap(idx);
   }
 }
+function openInspect(idx) {
+  selCell = idx; inspectOpen = true; palOpen = true; ghostIdx = -1;
+  if (S.grid[idx] && S.grid[idx].broken && !settings.repairHintSeen) {
+    settings.repairHintSeen = true; saveSettings();
+  }
+  sfx('click');
+}
 function gridTap(idx) {
+  /* v1.3: petak terisi SELALU inspect, apa pun alat terpilih — pesan
+     "sudah ada bangunan" tidak lagi menghalangi panel repair/bongkar.
+     Membangun hanya di petak kosong; alat bangun tetap terpilih. */
+  if (S.grid[idx]) { openInspect(idx); return; }
+  inspectOpen = false;
   if (selTool === 'inspect') { selCell = idx; sfx('click'); return; }
-  if (selTool === 'demolish') { if (S.grid[idx]) { demolish(idx); toast(t('demolished')); } return; }
+  selCell = -1;
+  if (selTool === 'demolish') return;
   placeBuilding(idx, selTool);
 }
 function dispatch(id) {
@@ -793,11 +814,19 @@ function dispatch(id) {
   if (id === 'zin') { cam3.dist *= 0.8; clampCam(); return; }
   if (id === 'zout') { cam3.dist *= 1.25; clampCam(); return; }
   if (id === 'zhome') { camHome(); return; }
-  if (id === 'build:open' || id === 'build:open2') { palOpen = true; return; }
-  if (id === 'build:close') { palOpen = false; return; }
-  if (p[0] === 'tool') { selTool = p[1]; if (selTool !== 'inspect') selCell = -1; palOpen = false; return; }
+  if (id === 'util') {
+    utilView = !utilView; toast(t(utilView ? 'utilOn' : 'utilOff')); return;
+  }
+  if (id === 'build:open' || id === 'build:open2') { palOpen = true; inspectOpen = false; return; }
+  if (id === 'build:close') { palOpen = false; inspectOpen = false; return; }
+  if (p[0] === 'tool') { selTool = p[1]; if (selTool !== 'inspect') selCell = -1; palOpen = false; inspectOpen = false; return; }
   if (p[0] === 'page') { palPage = Math.max(0, Math.min(Math.ceil(TOOLS.length / 8) - 1, palPage + parseInt(p[1], 10))); return; }
-  if (id === 'act:demolish') { if (selCell >= 0) { demolish(selCell); toast(t('demolished')); } return; }
+  if (id === 'act:demolish') {
+    if (selCell >= 0 && demolish(selCell)) {
+      toast(t('demolished')); palOpen = false; inspectOpen = false;
+    }
+    return;
+  }
   if (id === 'act:repair') { if (selCell >= 0) repair(selCell); return; }
   if (p[0] === 'ev') { if (evModal) eventAction(evModal.buttons[parseInt(p[1], 10)].act); return; }
 }
@@ -973,11 +1002,14 @@ function activeTiles() {
   return out;
 }
 function spawnCar(roads) {
-  for (var tries = 0; tries < 8; tries++) {
+  for (var tries = 0; tries < 32; tries++) {
     var idx = roads[(Math.random() * roads.length) | 0];
     var x = idx % GRID, y = (idx / GRID) | 0;
     var opts = DIRS4.filter(function (d) { return roadAt(x + d[0], y + d[1]); });
     if (!opts.length) continue;
+    if (tries < 24 && life.cars.some(function (car) {
+      return Math.hypot(car.fx - (x + 0.5), car.fy - (y + 0.5)) < 0.55;
+    })) continue;
     var d = opts[(Math.random() * opts.length) | 0];
     life.cars.push({
       fx: x + 0.5, fy: y + 0.5, tx: x + d[0], ty: y + d[1], dx: d[0], dy: d[1],
@@ -1064,6 +1096,28 @@ function arrivePed(p) {
   p.dwelling = true;
   p.idle = 2000 + Math.random() * 3000;   /* stop / step inside a while */
 }
+function planStroll(p, startTile, fromBuilding) {
+  /* Kota awal baru punya satu bangunan aktif: warga tetap berjalan
+     bertujuan menyusuri trotoar ke ujung jaringan jalan lalu kembali,
+     bukan diam/berkumpul di dalam bangunan. */
+  var bfs = bfsRoads(startTile), cands = [];
+  Object.keys(bfs.dist).forEach(function (k) {
+    var idx = +k;
+    if (bfs.dist[idx] >= 1) cands.push(idx);
+  });
+  if (!cands.length) return false;
+  cands.sort(function (a, b) { return bfs.dist[b] - bfs.dist[a]; });
+  var pool = cands.slice(0, Math.min(4, cands.length));
+  var destTile = pool[(Math.random() * pool.length) | 0];
+  p.path = pathTo(bfs, destTile);
+  if (!p.path || p.path.length < 2) return false;
+  p.dest = fromBuilding;
+  p.mode = 'trip'; p.dwelling = false; p.pathI = 1;
+  var a = p.path[0], b = p.path[1];
+  p.dx = (b % GRID) - (a % GRID); p.dy = ((b / GRID) | 0) - ((a / GRID) | 0);
+  p.tx = b % GRID; p.ty = (b / GRID) | 0;
+  return true;
+}
 function pedGather(p) {
   /* no reachable trip yet: gather by an active building, barely move */
   var spots = activeTiles();
@@ -1110,7 +1164,9 @@ function spawnPed(roads) {
     var start = acc[(Math.random() * acc.length) | 0];
     var w = pedWaypoint(start % GRID, (start / GRID) | 0, 1, 0);
     p.fx = w.x; p.fy = w.y;
-    if (planTrip(p, start, p.home, false)) { life.peds.push(p); return; }
+    if (planTrip(p, start, p.home, false) || planStroll(p, start, p.home)) {
+      life.peds.push(p); return;
+    }
   }
   pedGather(p);
   life.peds.push(p);
@@ -1574,9 +1630,15 @@ function updateLife(dt) {
   if (life.t >= 350) {
     life.t = 0;
     var roads = roadTiles();
+    /* kota awal jangan terasa mati: jaringan jalan langsung punya
+       beberapa kendaraan; satu bangunan aktif/pop kecil langsung
+       punya warga. Jumlah tetap diskalakan jalan + populasi. */
     var carTarget = roads.length < 2 ? 0 :
-      Math.min(12, 1 + Math.floor(roads.length / 3) + Math.floor(D.pop / 25));
-    var pedTargetN = Math.min(20, Math.ceil(D.pop / 2));
+      Math.min(12, Math.max(roads.length >= 3 ? 3 : 2,
+        1 + Math.floor(roads.length / 3) + Math.floor(D.pop / 25)));
+    var pedTargetN = Math.min(20, Math.max(
+      D.pop > 0 ? Math.ceil(D.pop / 2) : 0,
+      activeTiles().length ? 2 : 0));
     var add = 0;
     while (life.cars.length < carTarget && add++ < 3) spawnCar(roads);
     while (life.cars.length > carTarget) life.cars.pop();
@@ -1591,7 +1653,8 @@ function updateLife(dt) {
         var w = pedWaypoint(acc[0] % GRID, (acc[0] / GRID) | 0, 1, 0);
         var keepX = p.fx, keepY = p.fy;
         p.fx = w.x; p.fy = w.y;
-        if (!planTrip(p, acc[0], p.home, false)) { p.fx = keepX; p.fy = keepY; }
+        if (!planTrip(p, acc[0], p.home, false) &&
+            !planStroll(p, acc[0], p.home)) { p.fx = keepX; p.fy = keepY; }
       }
     });
   }
@@ -1611,7 +1674,10 @@ function updateLife(dt) {
       for (var qi = 0; qi < life.cars.length; qi++) {
         var oc = life.cars[qi];
         if (oc === car) continue;
-        var relx = oc.fx - car.fx, rely = oc.fy - car.fy;
+        /* posisi jalur visual (offset 0,16): kendaraan berlawanan arah
+           berada di jalur sebelah, bukan saling mengunci head-on */
+        var relx = (oc.fx - oc.dy * 0.16) - (car.fx - car.dy * 0.16);
+        var rely = (oc.fy + oc.dx * 0.16) - (car.fy + car.dx * 0.16);
         var ahead = relx * car.dx + rely * car.dy;
         var side = Math.abs(relx * car.dy - rely * car.dx);
         if (ahead > 0.15 && ahead < 0.62 && side < 0.3) { step = 0; break; }
@@ -1646,7 +1712,8 @@ function updateLife(dt) {
         var goHome = p.atBuilding !== p.home && Math.random() < 0.55;
         if (!roadAt(Math.floor(p.fx), Math.floor(p.fy)) ||
             (!planTrip(p, curTile, p.atBuilding, goHome) &&
-             !planTrip(p, curTile, p.atBuilding, false))) pedGather(p);
+             !planTrip(p, curTile, p.atBuilding, false) &&
+             !planStroll(p, curTile, p.atBuilding))) pedGather(p);
       }
       continue;
     }
@@ -1657,7 +1724,8 @@ function updateLife(dt) {
         /* road or destination demolished mid-trip: replan from here */
         var here = Math.floor(p.fy) * GRID + Math.floor(p.fx);
         if (!roadAt(Math.floor(p.fx), Math.floor(p.fy)) ||
-            !planTrip(p, here, p.atBuilding, p.atBuilding !== p.home)) pedGather(p);
+            (!planTrip(p, here, p.atBuilding, p.atBuilding !== p.home) &&
+             !planStroll(p, here, p.atBuilding))) pedGather(p);
         continue;
       }
       var w = pedWaypoint(p.tx, p.ty, p.dx, p.dy);
@@ -2185,6 +2253,198 @@ function lightYellow(ew) {
 function rgbCss(c) {
   return 'rgb(' + c.map(function (v) { return Math.round(Math.max(0, Math.min(1, v)) * 255); }).join(',') + ')';
 }
+/* ---------------- jaringan utilitas terlihat (v1.3) ----------------
+   Listrik: tiang di tepi jalan + kabel melengkung (sag) + sambungan
+   masuk bangunan. Air: pipa BIRU DI BAWAH TANAH menyusuri jalan,
+   hanya terlihat pada mode Lihat Jaringan (x-ray). Rute dihitung
+   Dijkstra multi-sumber dari produsen ke konsumen yang BENAR-BENAR
+   kebagian alokasi (powOn/watOn); jalan termurah sehingga jaringan
+   mengikuti jalan pemain, petak kosong mahal, bangunan lain sangat
+   mahal. Geometri digabung dalam buffer statis, dibangun ulang hanya
+   saat tanda kota berubah. Tidak ikut raycast tap. */
+var bufUtilPower = null, bufUtilWater = null, bufUtilSoil = null;
+var utilPowerCount = 0, utilWaterCount = 0, utilSoilCount = 0;
+var utilFlow = [];
+var utilInfo = { power: [], water: [], poles: 0, cables: 0, pipes: 0,
+                 powerDrops: 0, waterDrops: 0 };
+function utilBeam(a, p, q, r, c, unlit) {
+  var dx = q[0] - p[0], dy = q[1] - p[1], dz = q[2] - p[2];
+  var len = Math.hypot(dx, dy, dz) || 1; dx /= len; dy /= len; dz /= len;
+  var rx = Math.abs(dy) > 0.9 ? 1 : 0, ry = Math.abs(dy) > 0.9 ? 0 : 1;
+  var ux = dy * 0 - dz * ry, uy = dz * rx - dx * 0, uz = dx * ry - dy * rx;
+  var ul = Math.hypot(ux, uy, uz) || 1; ux /= ul; uy /= ul; uz /= ul;
+  var vx = dy * uz - dz * uy, vy = dz * ux - dx * uz, vz = dx * uy - dy * ux;
+  var offs = [[ux + vx, uy + vy, uz + vz], [ux - vx, uy - vy, uz - vz],
+              [-ux - vx, -uy - vy, -uz - vz], [-ux + vx, -uy + vy, -uz + vz]];
+  for (var i = 0; i < 4; i++) {
+    var o1 = offs[i], o2 = offs[(i + 1) % 4];
+    var n = unlit ? [0, 0, 0] : [o1[0] + o2[0], o1[1] + o2[1], o1[2] + o2[2]];
+    var nl = Math.hypot(n[0], n[1], n[2]) || 1;
+    if (!unlit) { n = [n[0] / nl, n[1] / nl, n[2] / nl]; }
+    quad(a, [[p[0] + o1[0] * r, p[1] + o1[1] * r, p[2] + o1[2] * r],
+             [p[0] + o2[0] * r, p[1] + o2[1] * r, p[2] + o2[2] * r],
+             [q[0] + o2[0] * r, q[1] + o2[1] * r, q[2] + o2[2] * r],
+             [q[0] + o1[0] * r, q[1] + o1[1] * r, q[2] + o1[2] * r]], n, c);
+  }
+}
+function utilSag(a, p, q, r, c, sag) {
+  var SEG = 6, prev = p;
+  for (var i = 1; i <= SEG; i++) {
+    var t = i / SEG;
+    var pt = [p[0] + (q[0] - p[0]) * t,
+              p[1] + (q[1] - p[1]) * t - Math.sin(t * Math.PI) * sag,
+              p[2] + (q[2] - p[2]) * t];
+    utilBeam(a, prev, pt, r, c, false);
+    prev = pt;
+  }
+}
+function utilIsProducer(cell, kind) {
+  if (!cell) return false;
+  return kind === 'pow' ? (cell.t === 'power' || cell.t === 'solar') : cell.t === 'water';
+}
+function utilAllocated(cell, kind, demo) {
+  if (!cell || cell.construct || cell.broken) return false;
+  if (demo) {
+    if (!cell.on) return false;
+    if (utilIsProducer(cell, kind)) return true;
+    var def = BDEF[cell.t];
+    return !!def && (kind === 'pow' ? def.pow < 0 : def.wat < 0);
+  }
+  return kind === 'pow' ? !!cell.powOn : !!cell.watOn;
+}
+function utilRoute(grid, kind, demo) {
+  var producers = [], consumers = [], i;
+  for (i = 0; i < grid.length; i++) {
+    if (!utilAllocated(grid[i], kind, demo)) continue;
+    if (utilIsProducer(grid[i], kind)) producers.push(i); else consumers.push(i);
+  }
+  var empty = { producers: producers, consumers: consumers, connected: [],
+                edges: [], nodes: {} };
+  if (!producers.length || !consumers.length) return empty;
+  var N = GRID * GRID, dist = new Array(N), prev = new Array(N), done = new Array(N);
+  for (i = 0; i < N; i++) { dist[i] = Infinity; prev[i] = -1; done[i] = false; }
+  var pq = producers.slice();
+  producers.forEach(function (p) { dist[p] = 0; });
+  function stepCost(idx) {
+    var c = grid[idx];
+    if (utilAllocated(c, kind, demo)) return 1;
+    if (!c) return 18;
+    if (c.t === 'road') return 1;
+    if (c.t === 'park') return 8;
+    return 90;
+  }
+  while (pq.length) {
+    var bi = 0;
+    for (i = 1; i < pq.length; i++) if (dist[pq[i]] < dist[pq[bi]]) bi = i;
+    var cur = pq.splice(bi, 1)[0];
+    if (done[cur]) continue;
+    done[cur] = true;
+    var cx = cur % GRID, cy = (cur / GRID) | 0;
+    [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (d) {
+      var nx = cx + d[0], ny = cy + d[1];
+      if (nx < 0 || ny < 0 || nx >= GRID || ny >= GRID) return;
+      var ni = ny * GRID + nx, nd = dist[cur] + stepCost(ni);
+      if (nd < dist[ni]) { dist[ni] = nd; prev[ni] = cur; pq.push(ni); }
+    });
+  }
+  var edgeSet = {}, nodes = {}, connected = [];
+  consumers.forEach(function (ci) {
+    if (!isFinite(dist[ci])) return;
+    connected.push(ci);
+    var cur2 = ci; nodes[cur2] = 1;
+    var guard = 0;
+    while (prev[cur2] >= 0 && guard++ < N) {
+      var p2 = prev[cur2];
+      edgeSet[Math.min(cur2, p2) + '-' + Math.max(cur2, p2)] = [cur2, p2];
+      nodes[p2] = 1;
+      cur2 = p2;
+    }
+  });
+  return { producers: producers, consumers: consumers, connected: connected,
+           edges: Object.keys(edgeSet).map(function (k) { return edgeSet[k]; }),
+           nodes: nodes };
+}
+function buildUtility(grid) {
+  var demo = (typeof demoGrid !== 'undefined' && grid === demoGrid);
+  var pr = utilRoute(grid, 'pow', demo), wr = utilRoute(grid, 'wat', demo);
+  var pa = [], wa = [];
+  utilFlow = [];
+  /* --- listrik: tiang + kabel sag + sambungan bangunan --- */
+  var endpoint = {};
+  pr.producers.concat(pr.consumers).forEach(function (i) { endpoint[i] = 1; });
+  var poleNodes = Object.keys(pr.nodes).map(Number).filter(function (i) { return !endpoint[i]; });
+  var orient = {};
+  pr.edges.forEach(function (e) {
+    var horiz = ((e[0] / GRID) | 0) === ((e[1] / GRID) | 0);
+    [e[0], e[1]].forEach(function (i) {
+      orient[i] = orient[i] || {};
+      if (horiz) orient[i].h = 1; else orient[i].v = 1;
+    });
+  });
+  function polePoint(idx) {
+    return [(idx % GRID) + 0.16, 1.16, ((idx / GRID) | 0) + 0.16];
+  }
+  function buildingPoint(idx) {
+    var c = grid[idx], h = BHEIGHT[c.t] || 0.8;
+    var y = c.t === 'power' ? 1.28 : c.t === 'solar' ? 0.62
+          : Math.max(0.55, Math.min(1.05, h * 0.72));
+    return [(idx % GRID) + 0.5, y, ((idx / GRID) | 0) + 0.5];
+  }
+  var poleC = col('#6d4c2f'), armC = col('#54381f'), cableC = col('#26313d');
+  poleNodes.forEach(function (idx) {
+    var pp = polePoint(idx);
+    gcyl(pa, pp[0], 0.58, pp[2], 0.035, 1.16, poleC, 7);
+    var o = orient[idx] || {};
+    if (o.h || (!o.h && !o.v)) gbox(pa, pp[0], 1.08, pp[2], 0.05, 0.05, 0.44, armC);
+    if (o.v) gbox(pa, pp[0], 1.08, pp[2], 0.44, 0.05, 0.05, armC);
+    gsphere(pa, pp[0], 1.19, pp[2], 0.045, col('#dfe9ee'), 1, true);
+  });
+  pr.edges.forEach(function (e) {
+    var p = endpoint[e[0]] ? buildingPoint(e[0]) : polePoint(e[0]);
+    var q = endpoint[e[1]] ? buildingPoint(e[1]) : polePoint(e[1]);
+    utilSag(pa, p, q, 0.026, cableC, (!endpoint[e[0]] && !endpoint[e[1]]) ? 0.13 : 0.07);
+  });
+  /* --- air: pipa bawah tanah (y<0), hanya digambar di mode x-ray --- */
+  function pipePoint(idx) {
+    return [(idx % GRID) + 0.84, -0.18, ((idx / GRID) | 0) + 0.84];
+  }
+  var pipeC = col('#1f8fe0'), jointC = col('#37b6ff');
+  wr.edges.forEach(function (e) {
+    var p = pipePoint(e[0]), q = pipePoint(e[1]);
+    utilBeam(wa, p, q, 0.055, pipeC, true);
+    utilFlow.push([p, q]);
+  });
+  Object.keys(wr.nodes).map(Number).forEach(function (idx) {
+    var pp = pipePoint(idx);
+    gsphere(wa, pp[0], pp[1], pp[2], 0.075, jointC, 1, true);
+  });
+  wr.connected.concat(wr.producers).forEach(function (idx) {
+    var pp = pipePoint(idx);
+    var top = [(idx % GRID) + 0.5, 0.1, ((idx / GRID) | 0) + 0.5];
+    utilBeam(wa, pp, top, 0.045, jointC, true);
+  });
+  var soil = [];
+  flatQuad(soil, GRID / 2, 0.015, GRID / 2, GRID, GRID, col('#8a6a42'), true);
+  utilInfo = { power: pr.connected.slice(), water: wr.connected.slice(),
+               poles: poleNodes.length, cables: pr.edges.length,
+               pipes: wr.edges.length, powerDrops: pr.connected.length,
+               waterDrops: wr.connected.length };
+  return { power: new Float32Array(pa), water: new Float32Array(wa),
+           soil: new Float32Array(soil) };
+}
+function buildUtilFlow(now) {
+  var a = [];
+  if (!utilView) return new Float32Array(a);
+  var n = Math.min(utilFlow.length, 90);
+  for (var i = 0; i < n; i++) {
+    var e = utilFlow[i], t = ((now / 1400) + i * 0.37) % 1;
+    gsphere(a, e[0][0] + (e[1][0] - e[0][0]) * t,
+               e[0][1] + (e[1][1] - e[0][1]) * t,
+               e[0][2] + (e[1][2] - e[0][2]) * t,
+            0.05, col('#c9f2ff'), 1, true);
+  }
+  return new Float32Array(a);
+}
 function buildStatic(grid) {
   var a = [];
   /* sea + island slab */
@@ -2647,6 +2907,7 @@ function initGL() {
   if (!gl.getProgramParameter(glProg, gl.LINK_STATUS)) { gl = null; return; }
   gl.useProgram(glProg);
   bufStatic = gl.createBuffer(); bufDyn = gl.createBuffer(); bufGhost = gl.createBuffer();
+  bufUtilPower = gl.createBuffer(); bufUtilWater = gl.createBuffer(); bufUtilSoil = gl.createBuffer();
   gl.enable(gl.DEPTH_TEST);
 }
 function bindBuf(buf, data, dynamic) {
@@ -2663,9 +2924,10 @@ function bindBuf(buf, data, dynamic) {
 var bufGhost = null;
 function ghostValid(idx) {
   if (!S || idx < 0) return false;
+  if (S.grid[idx]) return true;  /* tap = inspect, bukan kegagalan bangun */
   if (selTool === 'inspect') return true;
-  if (selTool === 'demolish') return !!S.grid[idx];
-  return !S.grid[idx] && S.money >= BDEF[selTool].cost;
+  if (selTool === 'demolish') return false;
+  return S.money >= BDEF[selTool].cost;
 }
 function buildGhost() {
   if (ghostIdx < 0 || ghostIdx >= GRID * GRID) return null;
@@ -2673,11 +2935,22 @@ function buildGhost() {
   var a = [], ok = ghostValid(ghostIdx);
   var c = col(ok ? '#2fe08a' : '#ff5544');
   flatQuad(a, gx + 0.5, 0.03, gy + 0.5, 0.96, 0.96, c);
-  if (selTool !== 'inspect' && selTool !== 'demolish' && selTool !== 'road' && selTool !== 'park') {
+  if (!S.grid[ghostIdx] && selTool !== 'inspect' && selTool !== 'demolish' && selTool !== 'road' && selTool !== 'park') {
     var hh = BHEIGHT[selTool] || 0.8;
     gbox(a, gx + 0.5, hh / 2, gy + 0.5, 0.8, hh, 0.8, c, 0);
   }
   return new Float32Array(a);
+}
+function drawStaticBuf(buf, count) {
+  if (!buf || !count) return;
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  var stride = 36;
+  [['p', 0], ['n', 12], ['c', 24]].forEach(function (at) {
+    var loc = gl.getAttribLocation(glProg, at[0]);
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, 3, gl.FLOAT, false, stride, at[1]);
+  });
+  gl.drawArrays(gl.TRIANGLES, 0, count);
 }
 function renderGL(now) {
   if (!gl) return;
@@ -2692,7 +2965,7 @@ function renderGL(now) {
   var grid = screen === 'play' && S ? S.grid : demoGrid;
   SEASON = seasonNow();  /* musim nyata 7 hari, sama di menu & gameplay */
   var sig = (screen === 'play' ? 'p' : 'd') + (NIGHTF > 0.5 ? 'N' : 'D') + SEASON + grid.map(function (c) {
-    return c ? c.t[0] + c.t[1] + (c.broken ? '!' : '') + (c.on ? '+' : '-') + (c.construct ? 'c' + Math.floor((c.buildT || 0) / c.construct * 16) : '') : '.';
+    return c ? c.t[0] + c.t[1] + (c.broken ? '!' : '') + (c.on ? '+' : '-') + (c.powOn ? 'P' : '') + (c.watOn ? 'W' : '') + (c.construct ? 'c' + Math.floor((c.buildT || 0) / c.construct * 16) : '') : '.';
   }).join('');
   if (sig !== staticSig) {
     staticSig = sig;
@@ -2700,6 +2973,16 @@ function renderGL(now) {
     gl.bindBuffer(gl.ARRAY_BUFFER, bufStatic);
     gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
     staticCount = data.length / 9;
+    var util = buildUtility(grid);
+    gl.bindBuffer(gl.ARRAY_BUFFER, bufUtilPower);
+    gl.bufferData(gl.ARRAY_BUFFER, util.power, gl.STATIC_DRAW);
+    utilPowerCount = util.power.length / 9;
+    gl.bindBuffer(gl.ARRAY_BUFFER, bufUtilWater);
+    gl.bufferData(gl.ARRAY_BUFFER, util.water, gl.STATIC_DRAW);
+    utilWaterCount = util.water.length / 9;
+    gl.bindBuffer(gl.ARRAY_BUFFER, bufUtilSoil);
+    gl.bufferData(gl.ARRAY_BUFFER, util.soil, gl.STATIC_DRAW);
+    utilSoilCount = util.soil.length / 9;
   }
   var e = camEye();
   var mvp = matMul(matPersp(FOV, rect.w / rect.h, 0.1, 220), matLook(e, cam3.tx, 0, cam3.tz));
@@ -2711,14 +2994,10 @@ function renderGL(now) {
   gl.uniform3fv(gl.getUniformLocation(glProg, 'uTint'), tint);
   gl.uniform3fv(gl.getUniformLocation(glProg, 'uFog'), env.fog);
   gl.uniform1f(gl.getUniformLocation(glProg, 'uAlpha'), 1);
-  gl.bindBuffer(gl.ARRAY_BUFFER, bufStatic);
-  var stride = 36;
-  [['p', 0], ['n', 12], ['c', 24]].forEach(function (at) {
-    var loc = gl.getAttribLocation(glProg, at[0]);
-    gl.enableVertexAttribArray(loc);
-    gl.vertexAttribPointer(loc, 3, gl.FLOAT, false, stride, at[1]);
-  });
-  gl.drawArrays(gl.TRIANGLES, 0, staticCount);
+  drawStaticBuf(bufStatic, staticCount);
+  /* tiang + kabel listrik selalu terlihat di atas tanah;
+     pipa air TIDAK digambar di mode normal (di bawah tanah) */
+  drawStaticBuf(bufUtilPower, utilPowerCount);
   var dyn = buildDynamic(now);
   var dn = bindBuf(bufDyn, dyn, true);
   gl.drawArrays(gl.TRIANGLES, 0, dn);
@@ -2730,6 +3009,28 @@ function renderGL(now) {
     var gn = bindBuf(bufGhost, ghost, true);
     gl.drawArrays(gl.TRIANGLES, 0, gn);
     gl.uniform1f(gl.getUniformLocation(glProg, 'uAlpha'), 1);
+    gl.disable(gl.BLEND);
+  }
+  /* mode Lihat Jaringan: tanah semi-transparan + pipa bawah tanah
+     menyala biru (x-ray, tanpa depth test) + kabel ter-highlight */
+  if (screen === 'play' && utilView) {
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.uniform1f(gl.getUniformLocation(glProg, 'uAlpha'), 0.38);
+    drawStaticBuf(bufUtilSoil, utilSoilCount);
+    gl.disable(gl.DEPTH_TEST);
+    gl.uniform1f(gl.getUniformLocation(glProg, 'uAlpha'), 0.96);
+    drawStaticBuf(bufUtilWater, utilWaterCount);
+    gl.uniform3fv(gl.getUniformLocation(glProg, 'uTint'), [2.0, 1.65, 0.55]);
+    gl.uniform1f(gl.getUniformLocation(glProg, 'uAlpha'), 0.32);
+    drawStaticBuf(bufUtilPower, utilPowerCount);
+    gl.uniform3fv(gl.getUniformLocation(glProg, 'uTint'), tint);
+    gl.uniform1f(gl.getUniformLocation(glProg, 'uAlpha'), 1);
+    var flow = buildUtilFlow(now);
+    if (flow.length) {
+      var fn = bindBuf(bufGhost, flow, true);
+      gl.drawArrays(gl.TRIANGLES, 0, fn);
+    }
+    gl.enable(gl.DEPTH_TEST);
     gl.disable(gl.BLEND);
   }
   gl.disable(gl.SCISSOR_TEST);
@@ -2787,11 +3088,18 @@ function drawStatusIcons() {
     if (!icon) continue;
     var p = project((i % GRID) + 0.5, (BHEIGHT[c.t] || 1) + 0.55, ((i / GRID) | 0) + 0.5);
     if (p.behind || p.x < -30 || p.x > W + 30 || p.y < VP.y - 20 || p.y > VP.y + VP.h + 20) continue;
-    var bob = Math.sin(Date.now() / 300 + i) * 2;
-    ctx.fillStyle = 'rgba(255,255,255,.96)';
-    ctx.beginPath(); ctx.arc(p.x, p.y + bob, 12, 0, 7); ctx.fill();
-    ctx.strokeStyle = 'rgba(163,51,51,.8)'; ctx.lineWidth = 1.6; ctx.stroke();
-    txt(icon, p.x, p.y + bob + 0.5, 13, '#333', 'center');
+    var pulse = c.broken ? (Math.sin(Date.now() / 180 + i) + 1) / 2 : 0;
+    var bob = Math.sin(Date.now() / 300 + i) * 2 - pulse * 2;
+    var radius = c.broken ? 13.5 + pulse * 3 : 12;
+    if (c.broken) {
+      ctx.fillStyle = 'rgba(255,85,68,' + (0.18 + pulse * 0.22).toFixed(2) + ')';
+      ctx.beginPath(); ctx.arc(p.x, p.y + bob, radius + 6 + pulse * 3, 0, 7); ctx.fill();
+    }
+    ctx.fillStyle = c.broken ? '#fff3cd' : 'rgba(255,255,255,.96)';
+    ctx.beginPath(); ctx.arc(p.x, p.y + bob, radius, 0, 7); ctx.fill();
+    ctx.strokeStyle = c.broken ? '#d93a3a' : 'rgba(163,51,51,.8)';
+    ctx.lineWidth = c.broken ? 3 : 1.6; ctx.stroke();
+    txt(icon, p.x, p.y + bob + 0.5, c.broken ? 16 : 13, '#333', 'center');
   }
   /* emotion bubbles above citizens / buildings */
   life.emotes.forEach(function (e) {
@@ -2974,7 +3282,8 @@ function drawPlay() {
   ctx.fillStyle = 'rgba(255,217,77,.55)'; ctx.fillRect(10, 46.4, W - 20, 1.6);
   txt('📅 ' + t('day') + ' ' + S.day, 10, 24, 15, '#fff', 'left', '800');
   txt('👑 ' + t('rank' + D.rank), 118, 24, 13, '#ffd94d', 'left', '700');
-  drawBtn('pause', 268, 0, 48, 48, S.paused ? '▶' : '⏸', { bg: '#1d5f7a', size: 16 });
+  drawBtn('pause', 268, 0, 48, 48, S.paused ? '▶' : '⏸',
+          { bg: S.paused ? '#b57708' : '#1d5f7a', size: 16 });
   drawBtn('speed', 320, 0, 48, 48, '⏩' + S.speed + 'x', { bg: '#1d5f7a', size: 13 });
   drawBtn('menu', 372, 0, 48, 48, '🏠', { bg: '#1d5f7a', size: 16 });
   var chips = [
@@ -3009,6 +3318,8 @@ function drawPlay() {
   ctx.fillStyle = 'rgba(11,50,70,.88)'; rr(114, VP.y + 6, 132, 32, 10); ctx.fill();
   ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.lineWidth = 1; rr(114, VP.y + 6, 132, 32, 10); ctx.stroke();
   txt('🕐 ' + clockText() + ' • ' + t(phaseKey(clockParts().h)), 180, VP.y + 23, 14, '#fff', 'center', '800');
+  drawBtn('util', 252, VP.y + 6, 104, 36, '🛠 ' + t('utilView'),
+          { bg: utilView ? 'rgba(181,119,8,.95)' : 'rgba(29,95,122,.92)', size: 11 });
   if (life.disaster) {
     ctx.fillStyle = 'rgba(160,30,30,.94)'; rr(W / 2 - 130, VP.y + 44, 260, 34, 10); ctx.fill();
     txt(t('dis_' + life.disaster.type), W / 2, VP.y + 62, 15, '#fff', 'center', '900');
@@ -3027,19 +3338,39 @@ function drawPlay() {
     ctx.strokeStyle = 'rgba(255,217,77,.35)'; ctx.lineWidth = 1; rr(30, 300, W - 60, 40, 12); ctx.stroke();
     txt(toastMsg, W / 2, 320, 14, '#ffd94d', 'center', '800');
   }
-  if (S.paused) txt('⏸ ' + t('paused'), W / 2, VP.y + VP.h - 18, 16, '#a11', 'center', '900');
+  if (D.broken > 0 && !settings.repairHintSeen && !palOpen) {
+    ctx.fillStyle = 'rgba(120,35,25,.94)'; rr(28, H - 176, W - 56, 38, 12); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,217,77,.85)'; ctx.lineWidth = 1.6;
+    rr(28, H - 176, W - 56, 38, 12); ctx.stroke();
+    txt(t('repairHint'), W / 2, H - 156, 13, '#fff', 'center', '800');
+  }
+  if (S.paused) {
+    ctx.fillStyle = 'rgba(6,30,42,.28)'; rr(68, VP.y + 94, 284, 56, 16); ctx.fill();
+    ctx.fillStyle = 'rgba(181,119,8,.96)'; rr(68, VP.y + 90, 284, 56, 16); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 2;
+    rr(68, VP.y + 90, 284, 56, 16); ctx.stroke();
+    txt('⏸ ' + t('paused'), W / 2, VP.y + 112, 20, '#fff', 'center', '900');
+    txt(t('pauseHint'), W / 2, VP.y + 134, 13, '#fff7d6', 'center', '700');
+  }
 }
 
 /* ---- bottom sheet palet bangun (v1.2): tersembunyi, muat penuh ---- */
 function infoLines() {
-  if (selTool === 'inspect') {
-    if (selCell >= 0 && S.grid[selCell]) {
-      var cell = S.grid[selCell], def = BDEF[cell.t];
-      var stat = cell.broken ? '🔧 ' + t('broken') : cell.on ? '✅ ' + t('okStat') :
+  if (inspectOpen && selCell >= 0 && S.grid[selCell]) {
+    var cell = S.grid[selCell], def = BDEF[cell.t];
+    var stat = cell.construct ? '🏗 ' + t('constructing') + ' ' +
+          Math.round(Math.min(1, (cell.buildT || 0) / cell.construct) * 100) + '%'
+        : cell.broken ? '🔧 ' + t('broken') : cell.on ? '✅ ' + t('okStat') :
         (cell.why === 'road' ? '🛣 ' + t('noRoad') : cell.why === 'power' ? '⚡ ' + t('noPower') : cell.why === 'water' ? '💧 ' + t('noWater') : t('inactive'));
-      return [toolIcon(cell.t) + ' ' + t('b_' + cell.t) + ' — ' + stat,
-              t('upkeep') + ' ' + fmt(def.upkeep) + t('perDay') + (def.pop ? ' • 👥 ' + def.pop : '') + (def.jobs ? ' • 💼 ' + def.jobs : '')];
-    }
+    var effect = [t('upkeep') + ' ' + fmt(def.upkeep) + t('perDay')];
+    if (def.pow) effect.push('⚡ ' + (def.pow > 0 ? '+' : '') + def.pow);
+    if (def.wat) effect.push('💧 ' + (def.wat > 0 ? '+' : '') + def.wat);
+    if (def.pop) effect.push('👥 ' + def.pop);
+    if (def.jobs) effect.push('💼 ' + def.jobs);
+    if (def.income) effect.push('💰 +' + fmt(def.income) + t('perDay'));
+    return [toolIcon(cell.t) + ' ' + t('b_' + cell.t), stat, effect.join(' • ')];
+  }
+  if (selTool === 'inspect') {
     return ['🔍 ' + t('inspect') + ': ' + t('guide1'),
             '💰 ' + fmt(S.lastIncome) + ' / ' + '📉 ' + fmt(S.lastExpense) + ' ' + t('perDay')];
   }
@@ -3063,17 +3394,32 @@ function drawSheet() {
   ctx.strokeStyle = 'rgba(255,217,77,.5)'; ctx.lineWidth = 1.6;
   ctx.beginPath(); ctx.moveTo(18, SHEET_Y + 1); ctx.lineTo(W - 18, SHEET_Y + 1); ctx.stroke();
   ctx.fillStyle = 'rgba(255,255,255,.35)'; rr(W / 2 - 26, SHEET_Y + 8, 52, 5, 2.5); ctx.fill();
-  txt(t('buildOpen'), 16, SHEET_Y + 34, 19, '#ffd94d', 'left', '900');
+  txt(inspectOpen ? '🔍 ' + t('inspect') : t('buildOpen'), 16, SHEET_Y + 34, 19, '#ffd94d', 'left', '900');
   drawBtn('build:close', W - 60, SHEET_Y + 10, 48, 48, '✕', { bg: '#8c3a34', size: 18 });
   /* bar info bangunan terpilih di dalam sheet */
-  ctx.fillStyle = 'rgba(255,255,255,.10)'; rr(12, SHEET_Y + 62, W - 24, 54, 12); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 1; rr(12, SHEET_Y + 62, W - 24, 54, 12); ctx.stroke();
-  infoLines().forEach(function (ln, i) {
-    txt(ln, 22, SHEET_Y + 80 + i * 22, 13, '#fff', 'left', i ? '600' : '800');
+  ctx.fillStyle = inspectOpen && selCell >= 0 && S.grid[selCell] && S.grid[selCell].broken
+    ? 'rgba(255,85,68,.20)' : 'rgba(255,255,255,.10)';
+  rr(12, SHEET_Y + 62, W - 24, 54, 12); ctx.fill();
+  ctx.strokeStyle = inspectOpen && selCell >= 0 && S.grid[selCell] && S.grid[selCell].broken
+    ? 'rgba(255,120,100,.75)' : 'rgba(255,255,255,.18)';
+  ctx.lineWidth = 1; rr(12, SHEET_Y + 62, W - 24, 54, 12); ctx.stroke();
+  var lines = infoLines();
+  lines.forEach(function (ln, i) {
+    if (lines.length > 2)
+      txt(ln, 22, SHEET_Y + 78 + i * 16, i === 0 ? 13 : 11.5, '#fff', 'left', i ? '600' : '800');
+    else
+      txt(ln, 22, SHEET_Y + 80 + i * 22, 13, '#fff', 'left', i ? '600' : '800');
   });
-  if (selTool === 'inspect' && selCell >= 0 && S.grid[selCell]) {
-    if (S.grid[selCell].broken) drawBtn('act:repair', 296, SHEET_Y + 65, 112, 48, '🔧 Rp 1.000', { bg: '#b57708', size: 13 });
-    else drawBtn('act:demolish', 296, SHEET_Y + 65, 112, 48, '🧨 ' + t('demolish'), { bg: '#8c3a34', size: 12 });
+  if (inspectOpen && selCell >= 0 && S.grid[selCell]) {
+    if (S.grid[selCell].broken) {
+      drawBtn('act:repair', 228, SHEET_Y + 65, 88, 48,
+              '🔧 ' + t('repair') + '\nRp 1.000', { bg: '#b57708', size: 12 });
+      drawBtn('act:demolish', 320, SHEET_Y + 65, 88, 48,
+              '🧨 ' + t('demolish'), { bg: '#8c3a34', size: 12 });
+    } else {
+      drawBtn('act:demolish', 296, SHEET_Y + 65, 112, 48,
+              '🧨 ' + t('demolish'), { bg: '#8c3a34', size: 12 });
+    }
   }
   /* grid palet 4x2 + panah halaman, semua di dalam sheet */
   var per = 8, pages = Math.ceil(TOOLS.length / per), start = palPage * per;
@@ -3093,7 +3439,9 @@ function drawSheet() {
     ctx.fillStyle = pg === palPage ? '#ffd94d' : 'rgba(255,255,255,.35)';
     ctx.beginPath(); ctx.arc(W / 2 + (pg - (pages - 1) / 2) * 18, H - 38, 4, 0, 7); ctx.fill();
   }
-  txt(t('sheetHint'), W / 2, H - 16, 11, '#9fc6dd', 'center', '600');
+  txt(inspectOpen && selCell >= 0 && S.grid[selCell] && S.grid[selCell].broken
+        ? t('repairHint') : t('sheetHint'),
+      W / 2, H - 16, 11, '#9fc6dd', 'center', '600');
 }
 function drawBuildBar() {
   /* chip alat terpilih (tap = buka sheet) + tombol Bangun besar */
@@ -3193,7 +3541,14 @@ try {
     triggerDisaster: triggerDisaster, lightGreen: lightGreen, seasonOf: seasonOf, completeConstruction: completeConstruction,
     get nightF() { return NIGHTF; }, get envClock() { return envClock; },
     get palOpen() { return palOpen; }, set palOpen(v) { palOpen = v; },
+    get inspectOpen() { return inspectOpen; }, set inspectOpen(v) { inspectOpen = v; },
+    get selCell() { return selCell; }, set selCell(v) { selCell = v; },
+    gridTap: gridTap, get settings() { return settings; },
+    get toastMsg() { return toastMsg; },
     get ghostIdx() { return ghostIdx; }, ghostValid: ghostValid, SHEET_Y: SHEET_Y,
+    get utilView() { return utilView; }, set utilView(v) { utilView = v; },
+    get utilInfo() { return utilInfo; }, buildUtility: buildUtility,
+    dispatch: dispatch,
     get glOk() { return !!gl; }
   };
 } catch (e) {}
