@@ -4,7 +4,7 @@
  "lang": "id",
  "description": "Game bangun kota 3D penuh: kamera orbit, kendaraan & warga hidup, susun jalan, rumah, warung, kantor, pembangkit & menara air, jaga warga senang, selesaikan misi dan naik pangkat Walikota.",
  "display": "standalone",
- "orientation": "portrait",
+ "orientation": "landscape",
  "scope": ".",
  "start_url": ".",
  "theme_color": "#0b3a4f",
