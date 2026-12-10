@@ -35,8 +35,8 @@
    its OWN save slots and NCITY3D1- save codes. Single file,
    no libraries, works offline as a PWA.
    ============================================================ */
-var VERSION = 'v1.4.2';
-var CACHE_TAG = 'kotanusa3d-v7';
+var VERSION = 'v1.5';
+var CACHE_TAG = 'kotanusa3d-v8';
 var W = 420, H = 760;              /* logical resolution (portrait) */
 var LAND = true;                   /* landscape-only 760x420 */
 var PHYS_PORTRAIT = false;         /* HP fisik masih tegak */
@@ -79,6 +79,7 @@ var STR = {
     guide4: '4. Taman, sekolah, polisi, damkar, klinik & universitas membuat warga senang dan aman.',
     guide5: '5. Selesaikan misi untuk naik pangkat Walikota!',
     guide6: '6. Seret untuk memutar kamera; cubit untuk zoom. Ketuk bangunan untuk info/repair. Tombol Lihat Jaringan menampilkan pipa bawah tanah.',
+    guide7: '7. Pabrik memberi banyak kerja & kas besar, tapi polusinya bikin rumah dekat kurang senang — bangun jauh dari perumahan. Bioskop & Mall bikin warga sekitar senang + pemasukan tiket/belanja.',
     startTip: 'Mulai: bangun Pembangkit, Menara Air, Jalan, lalu 3 Rumah.',
     tutTitle: 'Tutorial', tutSkip: 'Lewati', tutReplay: 'Ulangi Tutorial',
     tutDone: 'Tutorial selesai! Lanjutkan misimu, Walikota 🎉',
@@ -96,12 +97,13 @@ var STR = {
     questPark: 'Misi warga: bangun Taman',
     b_road: 'Jalan', b_sidewalk: 'Trotoar', b_house: 'Rumah', b_apart: 'Apartemen', b_warung: 'Warung', b_office: 'Kantor',
     b_park: 'Taman', b_power: 'Pembangkit', b_solar: 'Panel Surya', b_water: 'Menara Air',
-    b_school: 'Sekolah', b_hospital: 'Rumah Sakit', b_police: 'Polisi', b_fire: 'Damkar', b_clinic: 'Klinik', b_university: 'Universitas', b_istana: 'Istana',
+    b_school: 'Sekolah', b_hospital: 'Rumah Sakit', b_police: 'Polisi', b_fire: 'Damkar', b_clinic: 'Klinik', b_university: 'Universitas', b_factory: 'Pabrik', b_cinema: 'Bioskop', b_mall: 'Mall', b_istana: 'Istana',
+    eff_factory: '🏭 Kerja besar + kas kuat, tapi polusi: jauhkan dari rumah!', eff_cinema: '🍿 Warga sekitar senang + pemasukan tiket', eff_mall: '🛍️ Warga sekitar senang + pemasukan belanja',
     rank0: 'Kepala Lingkungan', rank1: 'Lurah', rank2: 'Camat', rank3: 'Walikota',
     rank4: 'Walikota Metropolitan', rank5: 'Gubernur Kehormatan',
     m1: '3 Rumah aktif terhubung jalan', m2: 'Populasi 20 warga', m3: 'Bangun 1 Taman',
     m4: 'Kebahagiaan 60+', m5: 'Populasi 50 warga', m6: 'Bangun 1 Sekolah',
-    m7: 'Populasi 100 warga', m8: 'Bangun 1 Rumah Sakit', m9: 'Kebahagiaan 75+', m10: 'Populasi 200 warga', m11: 'Bangun Kantor Polisi', m12: 'Bangun Pemadam Kebakaran', m13: 'Bangun Klinik', m14: 'Bangun Universitas', m15: 'Populasi 300 warga', m16: 'Bangun Istana Presiden'
+    m7: 'Populasi 100 warga', m8: 'Bangun 1 Rumah Sakit', m9: 'Kebahagiaan 75+', m10: 'Populasi 200 warga', m11: 'Bangun Kantor Polisi', m12: 'Bangun Pemadam Kebakaran', m13: 'Bangun Klinik', m14: 'Bangun Universitas', m15: 'Populasi 300 warga', m16: 'Bangun Istana Presiden', m17: 'Bangun Pabrik pertama', m18: 'Bangun Bioskop atau Mall', m19: 'Kebahagiaan 85+ dengan hiburan'
   },
   en: {
     title: 'KOTA NUSA', sub: '3D City Builder', play: '▶ Play', cont: '▶ Continue',
@@ -132,6 +134,7 @@ var STR = {
     guide4: '4. Parks, schools, police, fire station, clinic & university keep citizens happy and safe.',
     guide5: '5. Finish missions to climb the Mayor ranks!',
     guide6: '6. Drag to orbit; pinch to zoom. Tap a building for info/repair. View Network shows underground pipes.',
+    guide7: '7. Factories give many jobs & strong income, but pollution makes nearby homes unhappy — build them away from housing. Cinemas & Malls make nearby citizens happy + ticket/shopping income.',
     startTip: 'Start: build a Power Plant, Water Tower, Road, then 3 Houses.',
     tutTitle: 'Tutorial', tutSkip: 'Skip', tutReplay: 'Replay Tutorial',
     tutDone: 'Tutorial complete! Continue your missions, Mayor 🎉',
@@ -149,12 +152,13 @@ var STR = {
     questPark: 'Citizen quest: build a Park',
     b_road: 'Road', b_sidewalk: 'Sidewalk', b_house: 'House', b_apart: 'Apartment', b_warung: 'Shop', b_office: 'Office',
     b_park: 'Park', b_power: 'Power Plant', b_solar: 'Solar Panel', b_water: 'Water Tower',
-    b_school: 'School', b_hospital: 'Hospital', b_police: 'Police', b_fire: 'Fire Station', b_clinic: 'Clinic', b_university: 'University', b_istana: 'Palace',
+    b_school: 'School', b_hospital: 'Hospital', b_police: 'Police', b_fire: 'Fire Station', b_clinic: 'Clinic', b_university: 'University', b_factory: 'Factory', b_cinema: 'Cinema', b_mall: 'Mall', b_istana: 'Palace',
+    eff_factory: '🏭 Many jobs + strong income, but pollution: keep away from homes!', eff_cinema: '🍿 Nearby citizens happy + ticket income', eff_mall: '🛍️ Nearby citizens happy + shopping income',
     rank0: 'Neighborhood Head', rank1: 'Village Chief', rank2: 'District Head', rank3: 'Mayor',
     rank4: 'Metropolitan Mayor', rank5: 'Honorary Governor',
     m1: '3 active Houses by a road', m2: 'Population of 20', m3: 'Build 1 Park',
     m4: 'Happiness 60+', m5: 'Population of 50', m6: 'Build 1 School',
-    m7: 'Population of 100', m8: 'Build 1 Hospital', m9: 'Happiness 75+', m10: 'Population of 200', m11: 'Build a Police Station', m12: 'Build a Fire Station', m13: 'Build a Clinic', m14: 'Build a University', m15: 'Population of 300', m16: 'Build the Presidential Palace'
+    m7: 'Population of 100', m8: 'Build 1 Hospital', m9: 'Happiness 75+', m10: 'Population of 200', m11: 'Build a Police Station', m12: 'Build a Fire Station', m13: 'Build a Clinic', m14: 'Build a University', m15: 'Population of 300', m16: 'Build the Presidential Palace', m17: 'Build your first Factory', m18: 'Build a Cinema or Mall', m19: 'Happiness 85+ with entertainment'
   }
 };
 function t(k) { return (STR[LANG] && STR[LANG][k]) || STR.id[k] || k; }
@@ -180,6 +184,9 @@ var BUILDINGS = [
   { id: 'fire',     cost: 5500, upkeep: 600,  pow: -3,  wat: -2,  pop: 0,  jobs: 6 },
   { id: 'clinic',   cost: 3500, upkeep: 400,  pow: -2,  wat: -2,  pop: 0,  jobs: 4 },
   { id: 'university', cost: 14000, upkeep: 1200, pow: -8, wat: -4, pop: 0,  jobs: 14 },
+  { id: 'factory',  cost: 18000, upkeep: 2200, pow: -10, wat: -5, pop: 0,  jobs: 25, income: 15000 },
+  { id: 'cinema',   cost: 8000,  upkeep: 700,  pow: -4,  wat: -2, pop: 0,  jobs: 6,  income: 6500 },
+  { id: 'mall',     cost: 18000, upkeep: 1800, pow: -8,  wat: -4, pop: 0,  jobs: 18, income: 14000 },
   { id: 'istana',   cost: 45000, upkeep: 3000, pow: -10, wat: -6, pop: 0,  jobs: 20 }
 ];
 var BDEF = {}; BUILDINGS.forEach(function (b) { BDEF[b.id] = b; });
@@ -191,7 +198,7 @@ function istanaAreaFree(idx) {
          !S.grid[idx + GRID + 1];
 }
 var PRODUCERS = { power: 1, solar: 1, water: 1 };
-var NEEDS_ROAD = { house: 1, apart: 1, warung: 1, office: 1, school: 1, hospital: 1, police: 1, fire: 1, clinic: 1, university: 1, istana: 1 };
+var NEEDS_ROAD = { house: 1, apart: 1, warung: 1, office: 1, school: 1, hospital: 1, police: 1, fire: 1, clinic: 1, university: 1, factory: 1, cinema: 1, mall: 1, istana: 1 };
 
 /* ---------------- missions & ranks ---------------- */
 var MISSIONS = [
@@ -210,7 +217,10 @@ var MISSIONS = [
   { key: 'm13', reward: 5000,  check: function (d) { return d.counts.clinic >= 1; } },
   { key: 'm14', reward: 10000, check: function (d) { return d.counts.university >= 1; } },
   { key: 'm15', reward: 15000, check: function (d) { return d.pop >= 300; } },
-  { key: 'm16', reward: 20000, check: function (d) { return d.counts.istana >= 1; } }
+  { key: 'm16', reward: 20000, check: function (d) { return d.counts.istana >= 1; } },
+  { key: 'm17', reward: 8000,  check: function (d) { return d.counts.factory >= 1; } },
+  { key: 'm18', reward: 6000,  check: function (d) { return d.counts.cinema + d.counts.mall >= 1; } },
+  { key: 'm19', reward: 10000, check: function (d) { return d.pop >= 50 && d.happy >= 85 && d.counts.cinema + d.counts.mall >= 1; } }
 ];
 var RANK_POP = [0, 20, 50, 100, 200, 350];
 function rankIdx(pop) { var r = 0; for (var i = 0; i < RANK_POP.length; i++) if (pop >= RANK_POP[i]) r = i; return r; }
@@ -857,6 +867,34 @@ function recompute() {
     if (d.counts.clinic > 0) h += 5;
     if (d.counts.university > 0) h += 10;
     if (d.counts.istana > 0) h += 20;
+    /* v1.5: polusi pabrik & hiburan berbasis jarak ke rumah aktif.
+       Rumah <=2 petak dari pabrik aktif kurang senang (<=1 lebih parah);
+       rumah <=3 petak dari bioskop/mall aktif lebih senang. Pabrik jauh
+       dari perumahan = tanpa penalti (strategi zonasi). */
+    var homes = [], facts = [], funs = [];
+    cells.forEach(function (e) {
+      if (!e.c.on) return;
+      var ex = e.idx % GRID, ey = (e.idx / GRID) | 0;
+      if (e.c.t === 'house' || e.c.t === 'apart') homes.push([ex, ey]);
+      else if (e.c.t === 'factory') facts.push([ex, ey]);
+      else if (e.c.t === 'cinema' || e.c.t === 'mall') funs.push([ex, ey]);
+    });
+    d.pollution = 0; d.entertainCover = 0;
+    if (homes.length && (facts.length || funs.length)) {
+      var polluted = 0, pollutedNear = 0, entertained = 0;
+      homes.forEach(function (hm) {
+        var df = 1e9, du = 1e9;
+        facts.forEach(function (f) { df = Math.min(df, Math.hypot(hm[0] - f[0], hm[1] - f[1])); });
+        funs.forEach(function (f) { du = Math.min(du, Math.hypot(hm[0] - f[0], hm[1] - f[1])); });
+        if (df <= 2) polluted++;
+        if (df <= 1.01) pollutedNear++;
+        if (du <= 3) entertained++;
+      });
+      d.pollution = Math.round((polluted / homes.length) * 14 + (pollutedNear / homes.length) * 6);
+      d.entertainCover = Math.round((entertained / homes.length) * 12);
+      h -= Math.min(20, d.pollution);
+      h += Math.min(12, d.entertainCover);
+    }
     h += Math.min(6, d.sidewalkConnected * 0.5);
     if (typeof life !== 'undefined' && life && (life.disaster || S.day < life.disHappyUntil)) h -= 12;
     var needJobs = Math.ceil(d.pop * 0.45);
@@ -1638,7 +1676,9 @@ function spawnCar(roads) {
       tx: x + d[0], ty: y + d[1], dx: d[0], dy: d[1], stuck: 0,
       sp: 0.85 + Math.random() * 0.55,
       col: CAR_COLS[(Math.random() * CAR_COLS.length) | 0],
-      kind: Math.random() < 0.35 ? 'motor' : 'car'
+      kind: (S && S.grid.some(function (c) { return c && c.t === 'factory' && c.on; }) &&
+             Math.random() < 0.3) ? 'truck'
+            : Math.random() < 0.35 ? 'motor' : 'car'
     });
     return;
   }
@@ -1680,15 +1720,17 @@ function pathTo(bfs, dest) {
 }
 var DEST_ICON = { school: '🎒', university: '🎓', office: '💼',
   warung: '🛒', house: '🏠', apart: '🏠', hospital: '🏥', clinic: '🏥',
-  police: '🚓', fire: '🚒', istana: '👑', park: '🌳' };
+  police: '🚓', fire: '🚒', istana: '👑', park: '🌳',
+  factory: '🏭', cinema: '🍿', mall: '🛍️' };
 var DEST_W = { school: 3, university: 2, office: 3, warung: 4, house: 1,
   apart: 1, hospital: 1.2, clinic: 1.5, police: 1.4, fire: 1.2,
-  istana: 1.2, park: 2 };
+  istana: 1.2, park: 2, factory: 3, cinema: 2.5, mall: 3 };
 var DEST_DWELL = { school: [60000, 120000], university: [60000, 120000],
   office: [60000, 120000], warung: [30000, 45000], house: [45000, 90000],
   apart: [45000, 90000], hospital: [40000, 70000], clinic: [35000, 60000],
   police: [30000, 50000], fire: [30000, 50000], istana: [45000, 90000],
-  park: [30000, 60000] };
+  park: [30000, 60000], factory: [60000, 120000],
+  cinema: [45000, 90000], mall: [45000, 90000] };
 function doorPoint(idx) {
   var x = idx % GRID, y = (idx / GRID) | 0, d = facingDir(x, y, S.grid);
   var span = S.grid[idx] && S.grid[idx].span === 2 ? 2 : 1;
@@ -2774,7 +2816,8 @@ function drawPerson(a, x, z, ry, now, phase, walking, o) {
 }
 var BHEIGHT = { road: 0.1, sidewalk: 0.1, house: 1.05, apart: 2.5, warung: 0.95, office: 3.1, park: 0.9,
                 power: 1.9, solar: 0.7, water: 1.9, school: 1.35, hospital: 1.8,
-                police: 1.2, fire: 1.55, clinic: 0.95, university: 2.3, istana: 2.1 };
+                police: 1.2, fire: 1.55, clinic: 0.95, university: 2.3,
+                factory: 2.35, cinema: 1.55, mall: 2.15, istana: 2.1 };
 function facingDir(gx, gy, grid) {
   function cellG(x, y) {
     return (x < 0 || y < 0 || x >= GRID || y >= GRID) ? null : grid[y * GRID + x];
@@ -3045,6 +3088,123 @@ function buildBuilding3DRaw(a, cell, gx, gy) {
       gsphere(a, cx, 1.86, cz - 0.18, 0.21, col('#2e8b6e'), 0.85);
       gcone(a, cx, 2.0, cz - 0.18, 0.05, 0.22, col('#ffd94d'), 8);
       gcyl(a, cx - 0.4, 0.55, cz + 0.4, 0.018, 1.1, col('#8a939c'), 6);
+      break;
+    }
+    case 'factory': {
+      /* PABRIK: gudang atap gerigi + pintu roller + cerobong berasap
+         (asap di pass dinamis) + tangki silo + truk parkir + peti/barrel */
+      flatQuad(a, cx, 0.025, cz, 0.98, 0.98, col('#9aa0a3'));       /* halaman beton */
+      flatQuad(a, cx, 0.032, cz + 0.4, 0.9, 0.16, col('#8b9296'));
+      gbox(a, cx, 0.36, cz - 0.14, 0.88, 0.72, 0.56, col('#cbb59a')); /* gudang */
+      for (var sw = 0; sw < 3; sw++) {                               /* atap gerigi */
+        gbox(a, cx - 0.29 + sw * 0.29, 0.8, cz - 0.14, 0.3, 0.04, 0.6,
+             col('#7d8791'), 0, 0, 0.42);
+        gbox(a, cx - 0.16 + sw * 0.29, 0.86, cz - 0.14, 0.03, 0.2, 0.56,
+             col('#9fd4e8'));
+      }
+      gbox(a, cx + 0.2, 0.3, cz + 0.145, 0.4, 0.6, 0.02, col('#5f6b73')); /* pintu roller */
+      for (var sl = 0; sl < 5; sl++)
+        gbox(a, cx + 0.2, 0.1 + sl * 0.12, cz + 0.16, 0.4, 0.025, 0.01, col('#454f57'));
+      gbox(a, cx + 0.2, 0.68, cz + 0.15, 0.52, 0.15, 0.03, col('#e8762b')); /* papan nama */
+      gbox(a, cx + 0.2, 0.68, cz + 0.17, 0.38, 0.05, 0.01, col('#ffffff'));
+      winGrid(a, cx - 0.28, 0.48, cz + 0.145, 0.28, 0.24, 2, 1, 'S', lit, seed);
+      winGrid(a, cx + 0.445, 0.42, cz - 0.14, 0.4, 0.28, 3, 1, 'E', lit, seed + 2);
+      /* cerobong utama merah-putih + cerobong kecil */
+      gcyl(a, cx - 0.32, 1.35, cz - 0.3, 0.105, 1.9, col('#d8d3c8'), 12);
+      gcyl(a, cx - 0.32, 1.95, cz - 0.3, 0.112, 0.34, col('#c22e24'), 12);
+      gcyl(a, cx - 0.32, 2.32, cz - 0.3, 0.12, 0.08, col('#454f57'), 12);
+      gcyl(a, cx - 0.05, 1.05, cz - 0.32, 0.08, 1.3, col('#b85c3e'), 10);
+      gcyl(a, cx - 0.05, 1.72, cz - 0.32, 0.09, 0.07, col('#454f57'), 10);
+      /* tangki silo */
+      gcyl(a, cx + 0.34, 0.45, cz - 0.28, 0.15, 0.9, col('#b9c6cf'), 12);
+      gcone(a, cx + 0.34, 0.9, cz - 0.28, 0.17, 0.18, col('#7d8791'), 12);
+      gcyl(a, cx + 0.34, 0.62, cz - 0.28, 0.156, 0.08, col('#e8762b'), 12);
+      /* truk parkir di halaman depan-kiri */
+      gbox(a, cx - 0.26, 0.26, cz + 0.36, 0.42, 0.34, 0.24, col('#eef2f5'));
+      gbox(a, cx - 0.26, 0.26, cz + 0.36, 0.43, 0.1, 0.25, col('#e8762b'));
+      gbox(a, cx + 0.02, 0.2, cz + 0.36, 0.16, 0.26, 0.24, col('#2c6fd9'));
+      gbox(a, cx + 0.02, 0.28, cz + 0.485, 0.13, 0.12, 0.01, col('#bfe0ef'));
+      [[-0.4, 0.36], [-0.12, 0.36], [0.02, 0.36]].forEach(function (o) {
+        gcyl(a, cx + o[0], 0.08, cz + o[1] + 0.13, 0.08, 0.05, col('#22262c'), 8, 0, 0, Math.PI / 2);
+      });
+      /* peti + barrel */
+      gbox(a, cx + 0.4, 0.11, cz + 0.34, 0.18, 0.22, 0.18, col('#a06a3d'));
+      gbox(a, cx + 0.4, 0.3, cz + 0.34, 0.14, 0.16, 0.14, col('#b57f4a'));
+      gcyl(a, cx - 0.44, 0.14, cz + 0.12, 0.07, 0.28, col('#2c6fd9'), 9);
+      gcyl(a, cx - 0.44, 0.14, cz - 0.06, 0.07, 0.28, col('#e8a13a'), 9);
+      for (var hz = 0; hz < 6; hz++)  /* garis hazard tepi halaman */
+        gbox(a, cx - 0.42 + hz * 0.17, 0.045, cz + 0.49, 0.17, 0.03, 0.03,
+             col(hz % 2 ? '#2b2f36' : '#f2b134'));
+      break;
+    }
+    case 'cinema': {
+      /* BIOSKOP: gedung ungu gelap + marquee lampu + poster menyala +
+         loket tiket + karpet merah + strip film di atap */
+      flatQuad(a, cx, 0.03, cz + 0.42, 0.34, 0.18, col('#b02a20'));  /* karpet merah */
+      gbox(a, cx, 0.5, cz - 0.08, 0.86, 1.0, 0.64, col('#3b2d5c'));
+      gbox(a, cx, 1.04, cz - 0.08, 0.92, 0.09, 0.7, col('#2a1f45'));
+      /* strip film vertikal di atap depan */
+      gbox(a, cx, 1.32, cz + 0.2, 0.2, 0.52, 0.05, col('#17181c'));
+      for (var fl = 0; fl < 4; fl++)
+        gbox(a, cx, 1.14 + fl * 0.12, cz + 0.23, 0.12, 0.08, 0.01,
+             col(['#ffd94d', '#ff7eb0', '#7fc4de', '#ffffff'][fl]));
+      /* marquee menonjol + border merah + bola lampu (kedip dinamis) */
+      gbox(a, cx, 0.86, cz + 0.34, 0.84, 0.24, 0.2, col('#fdf3d8'));
+      gbox(a, cx, 0.99, cz + 0.34, 0.88, 0.05, 0.24, col('#c22e24'));
+      gbox(a, cx, 0.73, cz + 0.34, 0.88, 0.05, 0.24, col('#c22e24'));
+      gbox(a, cx, 0.86, cz + 0.445, 0.6, 0.09, 0.01, col('#7a1f6e'));
+      gbox(a, cx, 0.86, cz + 0.452, 0.44, 0.035, 0.01, col('#ffd94d'));
+      for (var mb = 0; mb < 8; mb++)
+        gsphere(a, cx - 0.36 + mb * 0.103, 0.735, cz + 0.46, 0.028,
+                col('#ffe9a8'), 1, true);
+      /* poster film menyala kiri-kanan */
+      [[-0.31, '#e8762b', '#ffd94d'], [0.31, '#1d8a8a', '#ff7eb0']].forEach(function (po) {
+        gbox(a, cx + po[0], 0.42, cz + 0.245, 0.22, 0.52, 0.02, col('#17181c'));
+        gbox(a, cx + po[0], 0.42, cz + 0.258, 0.18, 0.46, 0.01, col(po[1]));
+        gsphere(a, cx + po[0], 0.52, cz + 0.27, 0.055, col(po[2]), 0.5, true);
+        gbox(a, cx + po[0], 0.28, cz + 0.265, 0.14, 0.05, 0.01, col('#ffffff'));
+      });
+      /* pintu + loket tiket kaca di tengah */
+      gbox(a, cx, 0.3, cz + 0.245, 0.3, 0.6, 0.02, col('#241a3d'));
+      gbox(a, cx, 0.24, cz + 0.36, 0.24, 0.48, 0.18, col('#9fd4e8'));
+      gcone(a, cx, 0.48, cz + 0.36, 0.2, 0.14, col('#c22e24'), 4);
+      gsphere(a, cx, 0.62, cz + 0.36, 0.045, col('#ffd94d'), 1, true);
+      winGrid(a, cx + 0.435, 0.55, cz - 0.08, 0.4, 0.5, 3, 2, 'E', lit, seed);
+      gsphere(a, cx - 0.42, 0.14, cz + 0.4, 0.12, col('#2e8b47'), 0.8);
+      gsphere(a, cx + 0.42, 0.14, cz + 0.4, 0.12, col('#35934c'), 0.8);
+      break;
+    }
+    case 'mall': {
+      /* MALL: gedung kaca teal 3 lantai + pita lantai + papan nama
+         besar pink di atap + kanopi pintu + planter */
+      flatQuad(a, cx, 0.025, cz + 0.42, 0.92, 0.18, col('#cfd6da'));
+      gbox(a, cx, 0.72, cz - 0.06, 0.9, 1.44, 0.68, col('#2e7f96'));  /* kaca */
+      for (var fb = 0; fb < 3; fb++) {                                /* pita lantai */
+        gbox(a, cx, 0.26 + fb * 0.46, cz - 0.06, 0.94, 0.09, 0.72, col('#f4f7f9'));
+        winGrid(a, cx, 0.48 + fb * 0.46, cz + 0.285, 0.72, 0.3, 5, 1, 'S', true, seed + fb);
+      }
+      for (var mu = 0; mu < 6; mu++)                                  /* mullion vertikal */
+        gbox(a, cx - 0.4 + mu * 0.16, 0.72, cz + 0.29, 0.025, 1.4, 0.015, col('#e8f2f6'));
+      gbox(a, cx, 1.48, cz - 0.06, 0.96, 0.09, 0.74, col('#1d5f7a')); /* atap */
+      /* papan nama besar di atap */
+      gbox(a, cx - 0.18, 1.56, cz + 0.1, 0.05, 0.18, 0.05, col('#5a6a72'));
+      gbox(a, cx + 0.18, 1.56, cz + 0.1, 0.05, 0.18, 0.05, col('#5a6a72'));
+      gbox(a, cx, 1.82, cz + 0.1, 0.68, 0.36, 0.06, col('#d93a7a'));
+      gbox(a, cx, 1.82, cz + 0.135, 0.52, 0.12, 0.01, col('#ffffff'));
+      gsphere(a, cx + 0.26, 1.94, cz + 0.14, 0.07, col('#ffd94d'), 0.45, true);
+      gbox(a, cx - 0.26, 1.94, cz + 0.14, 0.1, 0.1, 0.01, col('#ffd94d'));
+      /* pintu kaca + kanopi */
+      gbox(a, cx, 0.26, cz + 0.29, 0.44, 0.52, 0.02, col('#bfe6f5'));
+      gbox(a, cx, 0.56, cz + 0.4, 0.62, 0.05, 0.26, col('#d93a7a'));
+      gbox(a, cx - 0.28, 0.27, cz + 0.5, 0.035, 0.54, 0.035, col('#8a939c'));
+      gbox(a, cx + 0.28, 0.27, cz + 0.5, 0.035, 0.54, 0.035, col('#8a939c'));
+      winGrid(a, cx + 0.455, 0.72, cz - 0.06, 0.46, 1.1, 3, 3, 'E', true, seed + 3);
+      gbox(a, cx - 0.3, 1.56, cz - 0.24, 0.24, 0.14, 0.24, col('#9aa7b1')); /* AC atap */
+      gbox(a, cx + 0.32, 1.56, cz - 0.26, 0.18, 0.14, 0.18, col('#8b98a3'));
+      [[-0.4, 0.42], [0.4, 0.42]].forEach(function (o) {
+        gcyl(a, cx + o[0], 0.09, cz + o[1], 0.09, 0.18, col('#b57f4a'), 9);
+        gsphere(a, cx + o[0], 0.26, cz + o[1], 0.11, col('#3f9142'), 0.85);
+      });
       break;
     }
     case 'istana': {
@@ -3610,6 +3770,39 @@ function buildDynamic(now) {
       gsphere(a, gx + 0.445, 0.93, gy + 0.68, 0.055, col(blink ? '#ff3b30' : '#7a1f1a'), 0.85);
       gsphere(a, gx + 0.555, 0.93, gy + 0.68, 0.055, col(blink ? '#1f3a7a' : '#2c6fd9'), 0.85);
     }
+    if ((c.t === 'factory' || c.t === 'cinema' || c.t === 'mall') && c.on && !c.broken) {
+      var fd2 = facingDir(gx, gy, grid);
+      var ang2 = Math.atan2(fd2[0], fd2[1]);
+      var cos2 = Math.cos(ang2), sin2 = Math.sin(ang2);
+      var rotL = function (lx, lz) {
+        return [gx + 0.5 + lx * cos2 + lz * sin2,
+                gy + 0.5 - lx * sin2 + lz * cos2];
+      };
+      if (c.t === 'factory') {  /* asap cerobong mengepul */
+        var chim = rotL(-0.32, -0.3), chim2 = rotL(-0.05, -0.32);
+        for (var fp2 = 0; fp2 < 6; fp2++) {
+          var fph = ((now / 3000) + fp2 / 6 + gx * 0.13) % 1;
+          gsphere(a, chim[0] + fph * 0.7, 2.42 + fph * 1.6, chim[1] - fph * 0.25,
+                  0.11 + fph * 0.26, shade('#c9ced4', 1 - fph * 0.18), 0.85);
+        }
+        for (var fp3 = 0; fp3 < 4; fp3++) {
+          var fph2 = ((now / 2400) + fp3 / 4 + gy * 0.17) % 1;
+          gsphere(a, chim2[0] + fph2 * 0.5, 1.82 + fph2 * 1.1, chim2[1] - fph2 * 0.18,
+                  0.08 + fph2 * 0.18, shade('#d8dde2', 1 - fph2 * 0.15), 0.85);
+        }
+      } else if (c.t === 'cinema') {  /* lampu marquee berkedip bergantian */
+        for (var mb2 = 0; mb2 < 8; mb2++) {
+          var bp = rotL(-0.36 + mb2 * 0.103, 0.46);
+          var on2 = ((now / 380 | 0) + mb2) % 2 === 0;
+          gsphere(a, bp[0], 0.99, bp[1], 0.03,
+                  col(on2 ? '#ffd94d' : '#ff7eb0'), 1, true);
+        }
+      } else {  /* glow papan nama mall */
+        var mp = rotL(0.26, 0.14);
+        gsphere(a, mp[0], 1.94, mp[1], 0.09 + Math.sin(now / 500) * 0.015,
+                col('#ffe9a8'), 0.6, true);
+      }
+    }
     if (c.t === 'power' && !c.broken) {
       for (var p = 0; p < 5; p++) {
         var ph = ((now / 2600) + p / 5 + gx * 0.13) % 1;
@@ -3627,7 +3820,18 @@ function buildDynamic(now) {
       var ox = 0, oz = 0;   /* fx/fy sudah titik lajur kiri */
       var x = car.fx + ox, z = car.fy + oz;
       blobShadow(a, x, z, 0.45, 0.45);
-      if (car.kind === 'motor') {
+      if (car.kind === 'truck') {  /* truk pabrik: bak kargo + kabin */
+        blobShadow(a, x, z, 0.55, 0.85);
+        gbox(a, x - car.dx * 0.12, 0.34, z - car.dy * 0.12, 0.36, 0.44, 0.56, col('#eef2f5'), ry, 0, 0);
+        gbox(a, x - car.dx * 0.12, 0.34, z - car.dy * 0.12, 0.375, 0.14, 0.57, col(car.col), ry, 0, 0);
+        gbox(a, x + car.dx * 0.3, 0.24, z + car.dy * 0.3, 0.34, 0.32, 0.26, col(car.col), ry, 0, 0);
+        gbox(a, x + car.dx * 0.34, 0.34, z + car.dy * 0.34, 0.3, 0.16, 0.18, col('#bfe0ef'), ry, 0, 0);
+        [[-0.17, -0.3], [0.17, -0.3], [-0.17, 0.28], [0.17, 0.28]].forEach(function (o) {
+          var r2 = rotPt(ry, 0, 0, o[0], 0, o[1]);
+          gcyl(a, x + r2[0], 0.1, z + r2[2], 0.1, 0.07, col('#22262c'), 8, ry, 0, Math.PI / 2);
+        });
+        gbox(a, x + car.dx * 0.44, 0.18, z + car.dy * 0.44, 0.26, 0.07, 0.03, col('#ffe9a8'), ry, 0, 0);
+      } else if (car.kind === 'motor') {
         gbox(a, x, 0.14, z, 0.1, 0.13, 0.43, col(car.col), ry, 0, 0);
         gcyl(a, x - car.dx * 0.2, 0.09, z - car.dy * 0.2, 0.09, 0.05, col('#22262c'), 8, ry, 0, Math.PI / 2);
         gcyl(a, x + car.dx * 0.2, 0.09, z + car.dy * 0.2, 0.09, 0.05, col('#22262c'), 8, ry, 0, Math.PI / 2);
@@ -3825,6 +4029,7 @@ var demoGrid = (function () {
   put(9, 5, 'house'); put(11, 5, 'apart'); put(9, 7, 'police'); put(11, 7, 'fire');
   put(9, 13, 'house'); put(11, 13, 'office'); put(5, 5, 'power'); put(14, 5, 'water');
   put(5, 14, 'solar'); put(14, 14, 'park'); put(7, 14, 'university');
+  put(15, 9, 'factory'); put(5, 7, 'cinema'); put(14, 7, 'mall');
   put(12, 14, 'istana'); g[14 * GRID + 12].span = 2;
   put(13, 14, 'istana2'); put(12, 15, 'istana2'); put(13, 15, 'istana2');
   return g;
@@ -4296,17 +4501,17 @@ function drawHelpLand() {
   rr(12, 12, W - 24, H - 24, 16); ctx.stroke();
   txt(t('howto'), W / 2, 44, 22, '#ffd94d', 'center', '900');
   var bx = Math.round(W * 0.56), gw = bx - 72, y = 84;
-  [t('guide1'), t('guide2'), t('guide3'), t('guide4'), t('guide5'), t('guide6')]
+  [t('guide1'), t('guide2'), t('guide3'), t('guide4'), t('guide5'), t('guide6'), t('guide7')]
     .forEach(function (ln) {
-      wrapText(ln, gw, 13).forEach(function (w2) {
-        txt(w2, 36, y, 13, '#fff', 'left'); y += 18;
+      wrapText(ln, gw, 12).forEach(function (w2) {
+        txt(w2, 36, y, 12, '#fff', 'left'); y += 16;
       });
-      y += 7;
+      y += 5;
     });
   txt(t('build') + ':', bx, 72, 15, '#ffd94d', 'left', '800');
   BUILDINGS.forEach(function (b, bi) {
     txt('• ' + t('b_' + b.id) + ' — ' + fmt(b.cost) + ' • ' + t('upkeep') +
-        ' ' + fmt(b.upkeep) + t('perDay'), bx, 94 + bi * 15, 11.5, '#cfe9ff', 'left');
+        ' ' + fmt(b.upkeep) + t('perDay'), bx, 90 + bi * 13, 11, '#cfe9ff', 'left');
   });
   drawBtn('back', 36, H - 64, 180, 48, t('back'), { bg: '#1d5f7a', size: 16 });
   if (S) drawBtn('tut:replay', 228, H - 64, 200, 48, '🎓 ' + t('tutReplay'),
@@ -4320,7 +4525,7 @@ function drawHelp() {
   ctx.fillStyle = 'rgba(11,50,70,.94)'; rr(16, 40, W - 32, ph, 16); ctx.fill();
   ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 1; rr(16, 40, W - 32, ph, 16); ctx.stroke();
   txt(t('howto'), W / 2, 78, 22, '#ffd94d', 'center', '900');
-  var lines = [t('guide1'), t('guide2'), t('guide3'), t('guide4'), t('guide5'), t('guide6')];
+  var lines = [t('guide1'), t('guide2'), t('guide3'), t('guide4'), t('guide5'), t('guide6'), t('guide7')];
   var y = 122;
   lines.forEach(function (ln) {
     wrapText(ln, W - 76, 15).forEach(function (w2) { txt(w2, 40, y, 15, '#fff', 'left'); y += 22; });
@@ -4341,7 +4546,7 @@ function toolLabel(id) {
   return toolIcon(id) + '\n' + t('b_' + id);
 }
 function toolIcon(id) {
-  return { road: '🛣', sidewalk: '🚶', house: '🏠', apart: '🏢', warung: '🏪', office: '🏬', park: '🌳', power: '⚡', solar: '🔆', water: '💧', school: '🏫', hospital: '🏥', police: '🚔', fire: '🚒', clinic: '🩺', university: '🎓', istana: '🏛' }[id] || '🏗';
+  return { road: '🛣', sidewalk: '🚶', house: '🏠', apart: '🏢', warung: '🏪', office: '🏬', park: '🌳', power: '⚡', solar: '🔆', water: '💧', school: '🏫', hospital: '🏥', police: '🚔', fire: '🚒', clinic: '🩺', university: '🎓', factory: '🏭', cinema: '🍿', mall: '🛍️', istana: '🏛' }[id] || '🏗';
 }
 function drawInfoPanel() {
   ctx.fillStyle = 'rgba(6,30,42,.22)'; rr(6, 477, W - 12, 62, 14); ctx.fill();
@@ -4548,6 +4753,7 @@ function infoLines() {
     if (def.pop) effect.push('👥 ' + def.pop);
     if (def.jobs) effect.push('💼 ' + def.jobs);
     if (def.income) effect.push('💰 +' + fmt(def.income) + t('perDay'));
+    if (t('eff_' + cell.t) !== 'eff_' + cell.t) effect.push(t('eff_' + cell.t));
     var half = Math.ceil(effect.length / 2);
     return [toolIcon(cell.t) + ' ' + t('b_' + cell.t), stat,
             effect.slice(0, half).join(' • '), effect.slice(half).join(' • ')];
@@ -4563,7 +4769,14 @@ function infoLines() {
   if (d2.pow > 0) bits.push('⚡ +' + d2.pow); if (d2.pow < 0) bits.push('⚡ ' + d2.pow);
   if (d2.wat > 0) bits.push('💧 +' + d2.wat); if (d2.wat < 0) bits.push('💧 ' + d2.wat);
   if (d2.pop) bits.push('👥 +' + d2.pop); if (d2.jobs) bits.push('💼 ' + d2.jobs);
-  return [toolIcon(selTool) + ' ' + t('b_' + selTool), bits.join(' • ')];
+  if (d2.income) bits.push('💰 +' + fmt(d2.income) + t('perDay'));
+  var out = [toolIcon(selTool) + ' ' + t('b_' + selTool)];
+  if (bits.join(' • ').length > 54) {
+    var halfB = Math.ceil(bits.length / 2);
+    out.push(bits.slice(0, halfB).join(' • '), bits.slice(halfB).join(' • '));
+  } else out.push(bits.join(' • '));
+  if (t('eff_' + selTool) !== 'eff_' + selTool) out.push(t('eff_' + selTool));
+  return out;
 }
 function drawSheet() {
   var OX = LAND ? W - 392 : 0, SW = LAND ? 392 : W;
