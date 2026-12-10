@@ -1,0 +1,3016 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Kota Nusa 3D — City Builder</title>
+<!-- PWA: installable + fully offline after the first visit (GitHub Pages
+     deployment). All references are relative; on file:// or portals
+     without these files they simply 404 and the game runs as before. -->
+<meta name="theme-color" content="#0b3a4f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Kota Nusa 3D">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  html,body{margin:0;padding:0;height:100%;overflow:hidden;
+    background:linear-gradient(#6db3dd 0%,#a8d3ea 42%,#8fce6e 43%,#5da34c 100%)}
+  canvas{position:absolute;left:0;top:0;display:block;width:100vw;height:100vh;
+    touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+  #gl{z-index:0} #cv{z-index:1}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<canvas id="cv"></canvas>
+<script>
+'use strict';
+/* ============================================================
+   KOTA NUSA 3D — CITY BUILDER  v1.1
+   Nusa Creative Network. Standalone 3D edition: full WebGL city
+   (orbit camera, volumetric buildings, shadows, living streets)
+   with the same city-builder mechanics as the 2.5D edition, but
+   its OWN save slots and NCITY3D1- save codes. Single file,
+   no libraries, works offline as a PWA.
+   ============================================================ */
+var VERSION = 'v1.1';
+var CACHE_TAG = 'kotanusa3d-v2';
+var W = 420, H = 760;              /* logical resolution */
+var GRID = 20;  /* 20x20 sejak v1.1; save 16x16 dimigrasikan ke tengah */                     /* 16 x 16 tiles (v1.0/v1.1 saves: 12x12, migrated) */
+var VP = { x: 0, y: 136, w: W, h: 334 };  /* 3D city viewport (logical px) */
+/* Orbit camera: target on the ground plane + yaw/pitch/distance. */
+var cam3 = { tx: 10, tz: 10, yaw: -0.72, pitch: 0.88, dist: 23 };
+var DAY_MS = 6000;                 /* 1 game day at speed 1 */
+var SAVE_KEY = 'kotanusa3d_save_v1';  /* own slots, apart from the 2.5D game */
+
+/* ---------------- i18n ---------------- */
+var LANG = 'id';
+var STR = {
+  id: {
+    title: 'KOTA NUSA', sub: '3D City Builder', play: '▶ Main', cont: '▶ Lanjut',
+    newGame: 'Game Baru', slot: 'Slot', empty: 'Kosong', day: 'Hari', howto: '❓ Cara Main',
+    code: '💾 Kode Save', export_: 'Ekspor', import_: 'Impor', del: 'Hapus', installBtn: '📲 Install Aplikasi', season0: '🌸 Semi', season1: '☀️ Panas', season2: '🍂 Gugur', season3: '❄️ Salju', dis_quake: '⚠️ GEMPA! Warga panik!', dis_fire: '🔥 KEBAKARAN! Warga panik!', dis_flood: '🌊 BANJIR! Warga mengungsi!', dis_storm: '⛈️ BADAI! Warga berlindung!', dis_over: '✅ Bencana lewat, warga lega. Perbaiki yang rusak ya!',
+    mayor: 'Walikota', money: 'Uang', pop: 'Warga', power: 'Listrik', water: 'Air', happy: 'Senang',
+    build: 'BANGUN', inspect: 'Info', demolish: 'Bongkar', repair: 'Perbaiki',
+    cost: 'Biaya', upkeep: 'Operasional', perDay: '/hari', need: 'Butuh', produces: 'Hasil',
+    active: 'Aktif', inactive: 'Tidak aktif', broken: 'RUSAK!', noRoad: 'Belum terhubung jalan',
+    noPower: 'Kekurangan listrik', noWater: 'Kekurangan air', okStat: 'Beroperasi penuh',
+    mission: 'MISI', reward: 'Hadiah', done: 'Selesai!', allMissionsDone: 'Semua misi selesai! Kota makmur 🏆',
+    nextStep: 'Langkah berikut', rankUp: 'NAIK PANGKAT!', youAre: 'Kamu sekarang',
+    notEnough: 'Uang tidak cukup!', placed: 'Dibangun', demolished: 'Dibongkar', repaired: 'Diperbaiki',
+    occupied: 'Sudah ada bangunan', paused: 'Jeda', speed: 'Kecepatan',
+    evOk: 'OK', evAccept: 'Terima', evDecline: 'Tolak', evPay: 'Bayar',
+    codePrompt: 'Tempel kode save NCITY3D1- di sini:', codeBad: 'Kode tidak valid / format lama tidak berlaku!',
+    codeExported: 'Kode save (salin & simpan):', namePrompt: 'Nama Walikota:',
+    delConfirm: 'Hapus slot ini?', back: '‹ Kembali', menu: 'Menu', sound: 'Suara',
+    guide1: '1. Bangun Jalan, lalu Rumah di samping jalan.',
+    guide2: '2. Rumah butuh Listrik (Pembangkit/Solar) & Air (Menara Air).',
+    guide3: '3. Warung & Kantor memberi pekerjaan + pemasukan pajak.',
+    guide4: '4. Taman, sekolah, polisi, damkar, klinik & universitas membuat warga senang dan aman.',
+    guide5: '5. Selesaikan misi untuk naik pangkat Walikota!',
+    guide6: '6. Seret satu jari untuk memutar kamera 3D; cubit untuk zoom, seret dua jari untuk menggeser, ⌂ untuk kembali ke tengah.',
+    startTip: 'Mulai: bangun Pembangkit, Menara Air, Jalan, lalu 3 Rumah.',
+    deficit: 'Kas minus! Kurangi bangunan atau tambah pemasukan.',
+    ev_park_t: 'Permintaan Warga', ev_park_b: 'Warga meminta taman baru. Bangun 1 Taman dalam 5 hari untuk hadiah Rp 3.000.',
+    ev_park_done: 'Taman selesai! Warga senang, hadiah Rp 3.000.',
+    ev_break_t: 'Kerusakan Utilitas!', ev_break_b: 'Sebuah bangunan utilitas rusak dan berhenti bekerja. Ketuk bangunan itu lalu Perbaiki (Rp 1.000).',
+    ev_donate_t: 'Donasi Pengusaha', ev_donate_b: 'Pengusaha lokal menyumbang Rp 2.500 untuk kas kota. Terima kasih!',
+    ev_fest_t: 'Festival Kota?', ev_fest_b: 'Adakan festival seharga Rp 1.500? Kebahagiaan +12 selama 3 hari.',
+    ev_fest_done: 'Festival meriah! Warga bahagia.',
+    questPark: 'Misi warga: bangun Taman',
+    b_road: 'Jalan', b_house: 'Rumah', b_apart: 'Apartemen', b_warung: 'Warung', b_office: 'Kantor',
+    b_park: 'Taman', b_power: 'Pembangkit', b_solar: 'Panel Surya', b_water: 'Menara Air',
+    b_school: 'Sekolah', b_hospital: 'Rumah Sakit', b_police: 'Polisi', b_fire: 'Damkar', b_clinic: 'Klinik', b_university: 'Universitas', b_istana: 'Istana',
+    rank0: 'Kepala Lingkungan', rank1: 'Lurah', rank2: 'Camat', rank3: 'Walikota',
+    rank4: 'Walikota Metropolitan', rank5: 'Gubernur Kehormatan',
+    m1: '3 Rumah aktif terhubung jalan', m2: 'Populasi 20 warga', m3: 'Bangun 1 Taman',
+    m4: 'Kebahagiaan 60+', m5: 'Populasi 50 warga', m6: 'Bangun 1 Sekolah',
+    m7: 'Populasi 100 warga', m8: 'Bangun 1 Rumah Sakit', m9: 'Kebahagiaan 75+', m10: 'Populasi 200 warga', m11: 'Bangun Kantor Polisi', m12: 'Bangun Pemadam Kebakaran', m13: 'Bangun Klinik', m14: 'Bangun Universitas', m15: 'Populasi 300 warga', m16: 'Bangun Istana Presiden'
+  },
+  en: {
+    title: 'KOTA NUSA', sub: '3D City Builder', play: '▶ Play', cont: '▶ Continue',
+    newGame: 'New Game', slot: 'Slot', empty: 'Empty', day: 'Day', howto: '❓ How to Play',
+    code: '💾 Save Code', export_: 'Export', import_: 'Import', del: 'Delete', installBtn: '📲 Install App', season0: '🌸 Spring', season1: '☀️ Summer', season2: '🍂 Autumn', season3: '❄️ Winter', dis_quake: '⚠️ EARTHQUAKE! Citizens panic!', dis_fire: '🔥 FIRE! Citizens panic!', dis_flood: '🌊 FLOOD! Citizens evacuate!', dis_storm: '⛈️ STORM! Citizens take shelter!', dis_over: '✅ Disaster over, citizens relieved. Repair the damage!',
+    mayor: 'Mayor', money: 'Money', pop: 'People', power: 'Power', water: 'Water', happy: 'Happy',
+    build: 'BUILD', inspect: 'Info', demolish: 'Demolish', repair: 'Repair',
+    cost: 'Cost', upkeep: 'Upkeep', perDay: '/day', need: 'Needs', produces: 'Makes',
+    active: 'Active', inactive: 'Inactive', broken: 'BROKEN!', noRoad: 'Not connected to a road',
+    noPower: 'Not enough power', noWater: 'Not enough water', okStat: 'Fully operational',
+    mission: 'MISSION', reward: 'Reward', done: 'Done!', allMissionsDone: 'All missions complete! A prosperous city 🏆',
+    nextStep: 'Next step', rankUp: 'PROMOTED!', youAre: 'You are now',
+    notEnough: 'Not enough money!', placed: 'Built', demolished: 'Demolished', repaired: 'Repaired',
+    occupied: 'Tile occupied', paused: 'Paused', speed: 'Speed',
+    evOk: 'OK', evAccept: 'Accept', evDecline: 'Decline', evPay: 'Pay',
+    codePrompt: 'Paste an NCITY3D1- save code here:', codeBad: 'Invalid code / old format no longer supported!',
+    codeExported: 'Save code (copy & keep it):', namePrompt: 'Mayor name:',
+    delConfirm: 'Delete this slot?', back: '‹ Back', menu: 'Menu', sound: 'Sound',
+    guide1: '1. Build Roads, then Houses next to a road.',
+    guide2: '2. Houses need Power (Plant/Solar) & Water (Water Tower).',
+    guide3: '3. Shops & Offices give jobs + tax income.',
+    guide4: '4. Parks, schools, police, fire station, clinic & university keep citizens happy and safe.',
+    guide5: '5. Finish missions to climb the Mayor ranks!',
+    guide6: '6. Drag one finger to orbit the 3D camera; pinch to zoom, two-finger drag to pan, ⌂ to recenter.',
+    startTip: 'Start: build a Power Plant, Water Tower, Road, then 3 Houses.',
+    deficit: 'Treasury in the red! Cut buildings or raise income.',
+    ev_park_t: 'Citizen Request', ev_park_b: 'Citizens ask for a new park. Build 1 Park within 5 days for a Rp 3.000 reward.',
+    ev_park_done: 'Park done! Citizens are happy, Rp 3.000 reward.',
+    ev_break_t: 'Utility Breakdown!', ev_break_b: 'A utility building broke down and stopped working. Tap it, then Repair (Rp 1.000).',
+    ev_donate_t: 'Business Donation', ev_donate_b: 'A local business donates Rp 2.500 to the city treasury. Thank you!',
+    ev_fest_t: 'City Festival?', ev_fest_b: 'Hold a festival for Rp 1.500? Happiness +12 for 3 days.',
+    ev_fest_done: 'Great festival! Citizens are happy.',
+    questPark: 'Citizen quest: build a Park',
+    b_road: 'Road', b_house: 'House', b_apart: 'Apartment', b_warung: 'Shop', b_office: 'Office',
+    b_park: 'Park', b_power: 'Power Plant', b_solar: 'Solar Panel', b_water: 'Water Tower',
+    b_school: 'School', b_hospital: 'Hospital', b_police: 'Police', b_fire: 'Fire Station', b_clinic: 'Clinic', b_university: 'University', b_istana: 'Palace',
+    rank0: 'Neighborhood Head', rank1: 'Village Chief', rank2: 'District Head', rank3: 'Mayor',
+    rank4: 'Metropolitan Mayor', rank5: 'Honorary Governor',
+    m1: '3 active Houses by a road', m2: 'Population of 20', m3: 'Build 1 Park',
+    m4: 'Happiness 60+', m5: 'Population of 50', m6: 'Build 1 School',
+    m7: 'Population of 100', m8: 'Build 1 Hospital', m9: 'Happiness 75+', m10: 'Population of 200', m11: 'Build a Police Station', m12: 'Build a Fire Station', m13: 'Build a Clinic', m14: 'Build a University', m15: 'Population of 300', m16: 'Build the Presidential Palace'
+  }
+};
+function t(k) { return (STR[LANG] && STR[LANG][k]) || STR.id[k] || k; }
+function setLang(l) { LANG = (l === 'en') ? 'en' : 'id'; saveSettings(); }
+function fmt(n) { return 'Rp ' + Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+
+/* ---------------- building catalog ---------------- */
+/* pow/wat: + produces, - consumes. pop: residents. jobs: workplaces. */
+var BUILDINGS = [
+  { id: 'road',     cost: 100,  upkeep: 0,   pow: 0,   wat: 0,   pop: 0,  jobs: 0 },
+  { id: 'house',    cost: 1000, upkeep: 10,  pow: -1,  wat: -1,  pop: 4,  jobs: 0 },
+  { id: 'apart',    cost: 3500, upkeep: 40,  pow: -4,  wat: -4,  pop: 16, jobs: 0 },
+  { id: 'warung',   cost: 2000, upkeep: 30,  pow: -2,  wat: -1,  pop: 0,  jobs: 3,  income: 250 },
+  { id: 'office',   cost: 5000, upkeep: 60,  pow: -5,  wat: -2,  pop: 0,  jobs: 10, income: 600 },
+  { id: 'park',     cost: 800,  upkeep: 10,  pow: 0,   wat: 0,   pop: 0,  jobs: 0 },
+  { id: 'power',    cost: 4000, upkeep: 80,  pow: 30,  wat: 0,   pop: 0,  jobs: 0 },
+  { id: 'solar',    cost: 2500, upkeep: 30,  pow: 12,  wat: 0,   pop: 0,  jobs: 0 },
+  { id: 'water',    cost: 3000, upkeep: 50,  pow: 0,   wat: 30,  pop: 0,  jobs: 0 },
+  { id: 'school',   cost: 4500, upkeep: 70,  pow: -3,  wat: -2,  pop: 0,  jobs: 4 },
+  { id: 'hospital', cost: 7000, upkeep: 100, pow: -6,  wat: -4,  pop: 0,  jobs: 6 },
+  { id: 'police',   cost: 3500, upkeep: 60,  pow: -3,  wat: -1,  pop: 0,  jobs: 6 },
+  { id: 'fire',     cost: 4000, upkeep: 70,  pow: -3,  wat: -2,  pop: 0,  jobs: 6 },
+  { id: 'clinic',   cost: 2500, upkeep: 40,  pow: -2,  wat: -2,  pop: 0,  jobs: 4 },
+  { id: 'university', cost: 9000, upkeep: 150, pow: -8, wat: -4, pop: 0,  jobs: 14 },
+  { id: 'istana',   cost: 25000, upkeep: 300, pow: -10, wat: -6, pop: 0,  jobs: 20 }
+];
+var BDEF = {}; BUILDINGS.forEach(function (b) { BDEF[b.id] = b; });
+var PRODUCERS = { power: 1, solar: 1, water: 1 };
+var NEEDS_ROAD = { house: 1, apart: 1, warung: 1, office: 1, school: 1, hospital: 1, police: 1, fire: 1, clinic: 1, university: 1, istana: 1 };
+
+/* ---------------- missions & ranks ---------------- */
+var MISSIONS = [
+  { key: 'm1',  reward: 2000,  check: function (d) { return d.activeHouses >= 3; } },
+  { key: 'm2',  reward: 2500,  check: function (d) { return d.pop >= 20; } },
+  { key: 'm3',  reward: 1500,  check: function (d) { return d.counts.park >= 1; } },
+  { key: 'm4',  reward: 3000,  check: function (d) { return d.pop >= 10 && d.happy >= 60; } },
+  { key: 'm5',  reward: 4000,  check: function (d) { return d.pop >= 50; } },
+  { key: 'm6',  reward: 4000,  check: function (d) { return d.counts.school >= 1; } },
+  { key: 'm7',  reward: 6000,  check: function (d) { return d.pop >= 100; } },
+  { key: 'm8',  reward: 6000,  check: function (d) { return d.counts.hospital >= 1; } },
+  { key: 'm9',  reward: 8000,  check: function (d) { return d.pop >= 50 && d.happy >= 75; } },
+  { key: 'm10', reward: 12000, check: function (d) { return d.pop >= 200; } },
+  { key: 'm11', reward: 6000,  check: function (d) { return d.counts.police >= 1; } },
+  { key: 'm12', reward: 6000,  check: function (d) { return d.counts.fire >= 1; } },
+  { key: 'm13', reward: 5000,  check: function (d) { return d.counts.clinic >= 1; } },
+  { key: 'm14', reward: 10000, check: function (d) { return d.counts.university >= 1; } },
+  { key: 'm15', reward: 15000, check: function (d) { return d.pop >= 300; } },
+  { key: 'm16', reward: 20000, check: function (d) { return d.counts.istana >= 1; } }
+];
+var RANK_POP = [0, 20, 50, 100, 200, 350];
+function rankIdx(pop) { var r = 0; for (var i = 0; i < RANK_POP.length; i++) if (pop >= RANK_POP[i]) r = i; return r; }
+
+/* ---------------- state ---------------- */
+var screen = 'lobby';           /* lobby | play | help */
+var S = null;                   /* current game state */
+var curSlot = 0;
+var settings = { lang: 'id', sound: true, music: true };
+var selTool = 'inspect';        /* inspect | demolish | building id */
+var selCell = -1;               /* inspected cell index */
+var palPage = 0;
+var toastMsg = '', toastUntil = 0;
+var evModal = null;             /* active event object */
+var helpFrom = 'lobby';
+
+function defaultState(name) {
+  return {
+    v: 2, name: name || 'Walikota', money: 50000, season: 0, day: 1,
+    grid: new Array(GRID * GRID).fill(null), seq: 0,
+    missionIdx: 0, speed: 1, paused: false,
+    quest: null,            /* {type:'park', deadline:day} */
+    festUntil: 0,           /* day until which festival bonus lasts */
+    lastIncome: 0, lastExpense: 0, totalEarned: 0
+  };
+}
+function cellAt(x, y) { return (x < 0 || y < 0 || x >= GRID || y >= GRID) ? undefined : S.grid[y * GRID + x]; }
+function toast(msg) { toastMsg = msg; toastUntil = Date.now() + 2400; }
+
+/* ---------------- persistence ---------------- */
+function readStore() {
+  try { var raw = localStorage.getItem(SAVE_KEY); if (raw) return JSON.parse(raw); } catch (e) {}
+  return { slots: [null, null, null], settings: { lang: 'id', sound: true } };
+}
+function writeStore(st) { try { localStorage.setItem(SAVE_KEY, JSON.stringify(st)); } catch (e) {} }
+function readSlots() { return [readSlot(0), readSlot(1), readSlot(2)]; }
+function saveSettings() { var st = readStore(); st.settings = { lang: LANG, sound: settings.sound, music: settings.music }; writeStore(st); }
+function loadSettings() { var st = readStore(); if (st.settings) { LANG = st.settings.lang || 'id'; settings.sound = st.settings.sound !== false; settings.music = st.settings.music !== false; } }
+function writeSlot(i) { if (!S) return; var st = readStore(); st.slots[i] = S; writeStore(st); }
+function readSlot(i) {
+  var st = readStore(), s = st.slots[i];
+  /* map 20x20 sejak v1.1: slot lama 16x16 tidak berlaku, dianggap kosong */
+  return (s && s.grid && s.grid.length === GRID * GRID) ? s : null;
+}
+function deleteSlot(i) { var st = readStore(); st.slots[i] = null; writeStore(st); }
+
+/* Old saves (v1.0/v1.1) hold a 12x12 grid; the map is 16x16 since
+   v1.2. Migrate by centring the old city in the new map — buildings,
+   money, day and missions all carry over untouched. */
+function migrateGrid(obj) {
+  if (!obj || !Array.isArray(obj.grid) || obj.grid.length === GRID * GRID) return obj;
+  var old = Math.sqrt(obj.grid.length);
+  if (old % 1 !== 0 || old > GRID) return obj;
+  var off = Math.floor((GRID - old) / 2);
+  var g = new Array(GRID * GRID).fill(null);
+  for (var y = 0; y < old; y++) for (var x = 0; x < old; x++) {
+    g[(y + off) * GRID + (x + off)] = obj.grid[y * old + x];
+  }
+  obj.grid = g;
+  return obj;
+}
+function exportCode() {
+  if (!S) return '';
+  var json = JSON.stringify(S);
+  return 'NCITY3D1-' + btoa(unescape(encodeURIComponent(json)));
+}
+function importCode(code) {
+  if (!code || code.indexOf('NCITY3D1-') !== 0) return false;
+  try {
+    var obj = JSON.parse(decodeURIComponent(escape(atob(code.slice(9)))));
+    if (!obj || !Array.isArray(obj.grid)) return false;
+    if (!obj.grid || obj.grid.length !== GRID * GRID) return false;
+    S = Object.assign(defaultState(obj.name), obj);
+    return true;
+  } catch (e) { return false; }
+}
+
+/* ---------------- audio (procedural WebAudio) ---------------- */
+var AC = null, musicTimer = null, musicStep = 0;
+function audioInit() {
+  if (AC) { if (AC.state === 'suspended') AC.resume(); return; }
+  try {
+    var Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    AC = new Ctx();
+    startMusic();
+  } catch (e) { AC = null; }
+}
+function beep(freq, dur, type, vol, when) {
+  if (!AC || !settings.sound) return;
+  try {
+    var o = AC.createOscillator(), g = AC.createGain();
+    var t0 = AC.currentTime + (when || 0);
+    o.type = type || 'sine'; o.frequency.value = freq;
+    g.gain.setValueAtTime(vol || 0.08, t0);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g); g.connect(AC.destination);
+    o.start(t0); o.stop(t0 + dur + 0.02);
+  } catch (e) {}
+}
+function sfx(name) {
+  if (!AC || !settings.sound) return;
+  if (name === 'place') { beep(220, 0.08, 'square', 0.05); beep(330, 0.1, 'square', 0.05, 0.05); }
+  else if (name === 'coin') { beep(880, 0.07, 'sine', 0.07); beep(1320, 0.12, 'sine', 0.07, 0.06); }
+  else if (name === 'error') { beep(140, 0.15, 'sawtooth', 0.05); }
+  else if (name === 'demolish') { beep(90, 0.2, 'sawtooth', 0.07); beep(60, 0.25, 'square', 0.05, 0.05); }
+  else if (name === 'success') { [523, 659, 784, 1047].forEach(function (f, i) { beep(f, 0.12, 'sine', 0.06, i * 0.07); }); }
+  else if (name === 'click') { beep(600, 0.04, 'sine', 0.04); }
+  else if (name === 'event') { beep(392, 0.1, 'triangle', 0.07); beep(523, 0.14, 'triangle', 0.07, 0.09); }
+}
+/* Musik cozy lo-fi prosedural: pad akord lembut + petikan piano pelan +
+   bass hangat + melodi santai, tempo 72bpm, loop mulus via scheduler
+   lookahead, volume di bawah SFX. Mulai setelah interaksi pertama,
+   berlanjut menu <-> gameplay. Mute musik terpisah (settings.music). */
+var musicGain = null, musicBar = 0, nextBarT = 0, musicBars = 0;
+var PROG = [  /* Cmaj7 - Am7 - Fmaj7 - G6 (midi) */
+  { bass: 48, pad: [60, 64, 67, 71], arp: [72, 76, 79, 83] },
+  { bass: 45, pad: [57, 60, 64, 67], arp: [69, 72, 76, 79] },
+  { bass: 41, pad: [53, 57, 60, 64], arp: [65, 69, 72, 76] },
+  { bass: 43, pad: [55, 59, 62, 64], arp: [67, 71, 74, 76] }
+];
+var MEL = [76, -1, 79, -1, 81, 79, -1, 76, 74, -1, 72, -1, 74, -1, -1, -1,
+           72, -1, 76, -1, 79, -1, 76, 74, 72, -1, -1, -1, -1, -1, -1, -1];
+function mf(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+function musicBus() {
+  if (!musicGain) {
+    musicGain = AC.createGain();
+    musicGain.gain.value = settings.music ? 0.9 : 0;
+    var lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2400;
+    musicGain.connect(lp); lp.connect(AC.destination);
+  }
+  return musicGain;
+}
+function padNote(m, t0, dur) {
+  [-4, 3].forEach(function (det) {
+    var o = AC.createOscillator(), g = AC.createGain();
+    o.type = 'triangle'; o.frequency.value = mf(m); o.detune.value = det;
+    g.gain.setValueAtTime(0, t0);
+    g.gain.linearRampToValueAtTime(0.013, t0 + dur * 0.3);
+    g.gain.setValueAtTime(0.013, t0 + dur * 0.7);
+    g.gain.linearRampToValueAtTime(0, t0 + dur);
+    o.connect(g); g.connect(musicBus()); o.start(t0); o.stop(t0 + dur + 0.05);
+  });
+}
+function pluck(m, t0, vol) {
+  var o = AC.createOscillator(), o2 = AC.createOscillator(), g = AC.createGain();
+  var g2 = AC.createGain(); g2.gain.value = 0.3;
+  o.type = 'triangle'; o.frequency.value = mf(m);
+  o2.type = 'sine'; o2.frequency.value = mf(m) * 2;
+  g.gain.setValueAtTime(vol, t0);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.4);
+  o.connect(g); o2.connect(g2); g2.connect(g); g.connect(musicBus());
+  o.start(t0); o2.start(t0); o.stop(t0 + 1.5); o2.stop(t0 + 1.5);
+}
+function bassNote(m, t0, dur) {
+  var o = AC.createOscillator(), g = AC.createGain();
+  o.type = 'sine'; o.frequency.value = mf(m);
+  g.gain.setValueAtTime(0, t0);
+  g.gain.linearRampToValueAtTime(0.032, t0 + 0.08);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.connect(g); g.connect(musicBus()); o.start(t0); o.stop(t0 + dur + 0.05);
+}
+function scheduleBar(bar, t0) {
+  var beat = 60 / 72, ch = PROG[bar % 4];
+  ch.pad.forEach(function (m) { padNote(m, t0, beat * 4.2); });
+  bassNote(ch.bass, t0, beat * 1.9);
+  bassNote(ch.bass + 7, t0 + beat * 2, beat * 1.9);
+  [0.5, 1.5, 2.5, 3.5].forEach(function (b, i) {
+    if ((bar + i) % 5 !== 4) pluck(ch.arp[i % 4], t0 + beat * b, 0.018);
+  });
+  if (bar % 2 === 0) for (var s = 0; s < 8; s++) {
+    var m = MEL[(bar % 4) * 8 + s];
+    if (m > 0) pluck(m, t0 + beat * s * 0.5, 0.024);
+  }
+  musicBars++;
+}
+function startMusic() {
+  if (musicTimer || !AC) return;
+  musicBus();
+  nextBarT = AC.currentTime + 0.1;
+  musicTimer = setInterval(function () {
+    if (!AC) return;
+    var beat = 60 / 72;
+    while (nextBarT < AC.currentTime + 0.6) {
+      if (settings.sound) scheduleBar(musicBar, nextBarT);
+      musicBar++; nextBarT += beat * 4;
+    }
+  }, 200);
+}
+function setMusic(on) {
+  settings.music = on; saveSettings();
+  if (AC && musicGain) {
+    musicGain.gain.cancelScheduledValues(AC.currentTime);
+    musicGain.gain.linearRampToValueAtTime(on ? 0.9 : 0, AC.currentTime + 0.4);
+  }
+}
+/* ---------------- core simulation ---------------- */
+function hasRoadAccess(idx) {
+  var x = idx % GRID, y = (idx / GRID) | 0;
+  var nb = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  for (var i = 0; i < 4; i++) {
+    var c = cellAt(x + nb[i][0], y + nb[i][1]);
+    if (c && c.t === 'road') return true;
+  }
+  return false;
+}
+
+/* Recompute all derived stats. Buildings consume power/water in build
+   order (seq); producers that are broken produce nothing. A consumer is
+   active when it has road access (if required) AND got its power+water. */
+function recompute() {
+  var d = {
+    pop: 0, jobs: 0, happy: 50, powSupply: 0, powUse: 0, watSupply: 0, watUse: 0,
+    counts: {}, activeHouses: 0, inactive: 0, upkeep: 0, shopIncome: 0, broken: 0
+  };
+  BUILDINGS.forEach(function (b) { d.counts[b.id] = 0; });
+  var cells = [];
+  for (var i = 0; i < S.grid.length; i++) {
+    var c = S.grid[i];
+    if (!c) continue;
+    if (c.construct) { c.on = false; c.why = 'build'; continue; }
+    d.counts[c.t]++;
+    d.upkeep += BDEF[c.t].upkeep;
+    cells.push({ idx: i, c: c });
+    if (c.broken) d.broken++;
+  }
+  cells.sort(function (a, b) { return (a.c.seq || 0) - (b.c.seq || 0); });
+  /* producers first: how much is on the grid */
+  cells.forEach(function (e) {
+    var def = BDEF[e.c.t];
+    if (PRODUCERS[e.c.t] && !e.c.broken) {
+      if (def.pow > 0) d.powSupply += def.pow;
+      if (def.wat > 0) d.watSupply += def.wat;
+    }
+  });
+  var powLeft = d.powSupply, watLeft = d.watSupply;
+  cells.forEach(function (e) {
+    var def = BDEF[e.c.t], c = e.c;
+    c.on = false; c.why = '';
+    if (c.broken) { c.why = 'broken'; return; }
+    if (PRODUCERS[e.c.t] || e.c.t === 'road' || e.c.t === 'park') { c.on = true; }
+    else {
+      if (NEEDS_ROAD[e.c.t] && !hasRoadAccess(e.idx)) { c.why = 'road'; d.inactive++; return; }
+      var needP = -Math.min(0, def.pow), needW = -Math.min(0, def.wat);
+      if (needP > powLeft) { c.why = 'power'; d.inactive++; return; }
+      if (needW > watLeft) { c.why = 'water'; d.inactive++; return; }
+      powLeft -= needP; watLeft -= needW;
+      c.on = true;
+    }
+    if (c.on) {
+      d.pop += def.pop; d.jobs += def.jobs;
+      if (def.income) d.shopIncome += (S.season === 1 && def.id === 'warung') ? Math.round(def.income * 1.2) : def.income;
+      if ((e.c.t === 'house' || e.c.t === 'apart')) d.activeHouses++;
+    }
+  });
+  d.powUse = d.powSupply - powLeft; d.watUse = d.watSupply - watLeft;
+  /* total demand (for shortage display) */
+  d.powDemand = 0; d.watDemand = 0;
+  cells.forEach(function (e) { var def = BDEF[e.c.t]; if (def.pow < 0) d.powDemand += -def.pow; if (def.wat < 0) d.watDemand += -def.wat; });
+  /* happiness */
+  var h = 50;
+  if (d.pop > 0) {
+    var houses = d.counts.house + d.counts.apart;
+    var parkCover = houses ? Math.min(1, (d.counts.park * 2) / houses) : 0;
+    h += parkCover * 18;
+    if (d.counts.school > 0) h += 8;
+    if (d.counts.hospital > 0) h += 8;
+    if (d.counts.police > 0) h += 6;
+    if (d.counts.fire > 0) h += 6;
+    if (d.counts.clinic > 0) h += 5;
+    if (d.counts.university > 0) h += 10;
+    if (d.counts.istana > 0) h += 15;
+    if (typeof life !== 'undefined' && life && (life.disaster || S.day < life.disHappyUntil)) h -= 12;
+    var needJobs = Math.ceil(d.pop * 0.45);
+    if (needJobs > 0) h += Math.min(1, d.jobs / needJobs) * 12;
+    if (d.powDemand > d.powSupply || d.watDemand > d.watSupply) h -= 22;
+    if (d.inactive > 2) h -= 8;
+    if (S.festUntil && S.day <= S.festUntil) h += 12;
+  }
+  d.happy = Math.max(0, Math.min(100, Math.round(h)));
+  d.rank = rankIdx(d.pop);
+  return d;
+}
+var D = null; /* cached derived stats */
+function refresh() { D = recompute(); return D; }
+
+function placeBuilding(idx, type) {
+  if (!S || idx < 0 || idx >= GRID * GRID) return false;
+  if (S.grid[idx]) { toast(t('occupied')); sfx('error'); return false; }
+  var def = BDEF[type]; if (!def) return false;
+  if (S.money < def.cost) { toast(t('notEnough')); sfx('error'); return false; }
+  S.money -= def.cost;
+  var constructMs = (type === 'road' || type === 'park') ? 0
+    : Math.min(14000, 2500 + def.cost * 0.55);
+  S.grid[idx] = { t: type, seq: S.seq++, on: false, broken: false, why: '',
+                  construct: constructMs, buildT: 0 };
+  refresh();
+  sfx('place');
+  if (type === 'park' && S.quest && S.quest.type === 'park') {
+    S.quest = null; S.money += 3000; toast(t('ev_park_done')); sfx('coin');
+  }
+  checkMissions();
+  writeSlot(curSlot);
+  return true;
+}
+function demolish(idx) {
+  if (!S || !S.grid[idx]) return false;
+  if (S.grid[idx].construct) S.money += Math.round(BDEF[S.grid[idx].t].cost * 0.5);
+  S.grid[idx] = null;
+  if (selCell === idx) selCell = -1;
+  refresh(); sfx('demolish'); checkMissions(); writeSlot(curSlot);
+  return true;
+}
+function repair(idx) {
+  if (!S || !S.grid[idx] || !S.grid[idx].broken) return false;
+  if (S.money < 1000) { toast(t('notEnough')); sfx('error'); return false; }
+  S.money -= 1000; S.grid[idx].broken = false;
+  refresh(); toast(t('repaired')); sfx('success'); writeSlot(curSlot);
+  return true;
+}
+
+/* One day passes: taxes + shop income in, upkeep out, missions, events. */
+function seasonOf(day) { return Math.floor(((day || 1) - 1) / 7) % 4; }
+function dayTick() {
+  if (!S) return;
+  S.day++; S.season = seasonOf(S.day);
+  refresh();
+  var income = Math.round(D.pop * 12) + D.shopIncome;
+  var expense = D.upkeep;
+  S.money += income - expense;
+  S.lastIncome = income; S.lastExpense = expense;
+  if (income > expense) S.totalEarned += income - expense;
+  checkMissions();
+  if (S.quest && S.quest.type === 'park' && S.day > S.quest.deadline) S.quest = null;
+  rollEvent();
+  writeSlot(curSlot);
+}
+function checkMissions() {
+  if (!S) return;
+  refresh();
+  var guard = 0;
+  while (S.missionIdx < MISSIONS.length && guard++ < 20) {
+    var m = MISSIONS[S.missionIdx];
+    if (m.check(D)) {
+      S.money += m.reward; S.missionIdx++;
+      toast('✔ ' + t('mission') + ' ' + t('done') + ' +' + fmt(m.reward)); sfx('success');
+      refresh();
+    } else break;
+  }
+}
+
+/* ---------------- random events ---------------- */
+var EVENTS = ['park', 'break', 'donate', 'fest'];
+function rollEvent() {
+  if (!S || evModal || S.day < 3) return;
+  if (Math.random() > 0.14) return;
+  var kind = EVENTS[(Math.random() * EVENTS.length) | 0];
+  if (kind === 'park' && S.quest) return;
+  if (kind === 'break') {
+    var utils = [];
+    S.grid.forEach(function (c, i) { if (c && PRODUCERS[c.t] && !c.broken) utils.push(i); });
+    if (!utils.length) return;
+    var idx = utils[(Math.random() * utils.length) | 0];
+    S.grid[idx].broken = true; refresh();
+    evModal = { kind: 'break', title: t('ev_break_t'), body: t('ev_break_b'), buttons: [{ label: t('evOk'), act: 'close' }] };
+  } else if (kind === 'park') {
+    evModal = { kind: 'park', title: t('ev_park_t'), body: t('ev_park_b'), buttons: [{ label: t('evAccept'), act: 'park_accept' }, { label: t('evDecline'), act: 'close' }] };
+  } else if (kind === 'donate') {
+    S.money += 2500;
+    evModal = { kind: 'donate', title: t('ev_donate_t'), body: t('ev_donate_b'), buttons: [{ label: t('evOk'), act: 'close' }] };
+  } else if (kind === 'fest') {
+    evModal = { kind: 'fest', title: t('ev_fest_t'), body: t('ev_fest_b'), buttons: [{ label: t('evPay') + ' Rp 1.500', act: 'fest_pay' }, { label: t('evDecline'), act: 'close' }] };
+  }
+  if (evModal) sfx('event');
+}
+function eventAction(act) {
+  if (act === 'park_accept') { S.quest = { type: 'park', deadline: S.day + 5 }; }
+  else if (act === 'fest_pay') {
+    if (S.money >= 1500) { S.money -= 1500; S.festUntil = S.day + 3; toast(t('ev_fest_done')); sfx('success'); }
+    else { toast(t('notEnough')); sfx('error'); return; }
+  }
+  evModal = null; refresh(); writeSlot(curSlot);
+}
+
+/* ---------------- game flow ---------------- */
+function newGame(slot) {
+  var nm = '';
+  try { nm = prompt(t('namePrompt'), 'Walikota') || ''; } catch (e) {}
+  S = defaultState(nm.trim() || 'Walikota');
+  curSlot = slot; selTool = 'inspect'; selCell = -1; palPage = 0; evModal = null;
+  resetLife(); camHome();
+  refresh(); writeSlot(slot);
+  screen = 'play';
+  toast(t('startTip'));
+}
+function startPlay(slot) {
+  audioInit();
+  var saved = readSlot(slot);
+  if (saved) {
+    S = Object.assign(defaultState(saved.name), saved);
+    curSlot = slot; selTool = 'inspect'; selCell = -1; evModal = null;
+    resetLife(); camHome();
+    refresh(); screen = 'play';
+  } else newGame(slot);
+}
+
+/* ---------------- canvases & view ---------------- */
+var cv = document.getElementById('cv');
+var ctx = cv.getContext('2d');
+var glcv = document.getElementById('gl');
+var view = { scale: 1, offX: 0, offY: 0, dpr: 1 };
+function resize() {
+  var dpr = Math.min(2, window.devicePixelRatio || 1);
+  var cw = window.innerWidth, ch = window.innerHeight;
+  [cv, glcv].forEach(function (c) { c.width = Math.round(cw * dpr); c.height = Math.round(ch * dpr); });
+  var s = Math.min(cw / W, ch / H);
+  view = { scale: s, offX: (cw - W * s) / 2, offY: (ch - H * s) / 2, dpr: dpr };
+}
+window.addEventListener('resize', resize); resize();
+function toLogical(cx, cy) {
+  var r = cv.getBoundingClientRect();
+  return { x: (cx - r.left - view.offX) / view.scale, y: (cy - r.top - view.offY) / view.scale };
+}
+function toCSS(lx, ly) {
+  var r = cv.getBoundingClientRect();
+  return { x: r.left + view.offX + lx * view.scale, y: r.top + view.offY + ly * view.scale };
+}
+
+/* ---------------- PWA install ----------------
+   The lobby Install button appears only when the browser offers an
+   install prompt (beforeinstallprompt) and the game is not already
+   installed/standalone. The service worker registers only on http(s)
+   (deployed PWA); on file:// everything here is a silent no-op. */
+var deferredInstall = null, appInstalled = false;
+function isStandalone() {
+  try {
+    return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+      (typeof navigator !== 'undefined' && navigator.standalone === true);
+  } catch (e) { return false; }
+}
+function installReady() { return !!deferredInstall && !appInstalled && !isStandalone(); }
+function doInstall() {
+  if (!deferredInstall) return;
+  var p = deferredInstall; deferredInstall = null;
+  try {
+    p.prompt();
+    if (p.userChoice && p.userChoice.then) p.userChoice.then(function () {}, function () {});
+  } catch (e) {}
+}
+try {
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault(); deferredInstall = e;
+  });
+  window.addEventListener('appinstalled', function () {
+    appInstalled = true; deferredInstall = null;
+  });
+  if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator &&
+      typeof location !== 'undefined' && /^https?:$/.test(location.protocol)) {
+    window.addEventListener('load', function () {
+      try { navigator.serviceWorker.register('sw.js').catch(function () {}); } catch (e) {}
+    });
+  }
+} catch (e) {}
+
+/* ---------------- UI button registry ---------------- */
+var BTN = [];
+function pushBtn(id, x, y, w, h) { BTN.push({ id: id, x: x, y: y, w: w, h: h }); }
+function hitBtn(x, y) {
+  for (var i = BTN.length - 1; i >= 0; i--) {
+    var b = BTN[i];
+    if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) return b.id;
+  }
+  return null;
+}
+
+/* ---------------- orbit camera ---------------- */
+function camHome() { cam3.tx = 10; cam3.tz = 10; cam3.yaw = -0.72; cam3.pitch = 0.88; cam3.dist = 23; }
+function clampCam() {
+  cam3.pitch = Math.max(0.32, Math.min(1.32, cam3.pitch));
+  cam3.dist = Math.max(9, Math.min(46, cam3.dist));
+  cam3.tx = Math.max(-3, Math.min(GRID + 3, cam3.tx));
+  cam3.tz = Math.max(-3, Math.min(GRID + 3, cam3.tz));
+}
+function camEye() {
+  var cp = Math.cos(cam3.pitch);
+  return {
+    x: cam3.tx + cam3.dist * cp * Math.sin(cam3.yaw),
+    y: cam3.dist * Math.sin(cam3.pitch),
+    z: cam3.tz + cam3.dist * cp * Math.cos(cam3.yaw)
+  };
+}
+var FOV = 52 * Math.PI / 180;
+function glRect() { return screen === 'play' ? VP : { x: 0, y: 0, w: W, h: H }; }
+function project(wx, wy, wz) {
+  var e = camEye();
+  if (screen === 'play' && life.disaster && life.disaster.type === 'quake') {
+    var shake = 0.14 * Math.max(0, 1 - life.disaster.t / life.disaster.dur);
+    e.x += Math.sin(envClock / 34) * shake;
+    e.z += Math.cos(envClock / 41) * shake;
+    e.y += Math.sin(envClock / 27) * shake * 0.5;
+  }
+  var fx = cam3.tx - e.x, fy = -e.y, fz = cam3.tz - e.z;
+  var fl = Math.hypot(fx, fy, fz); fx /= fl; fy /= fl; fz /= fl;
+  var rx = -fz, rz = fx; var rl = Math.hypot(rx, rz) || 1; rx /= rl; rz /= rl;
+  var ux = -rz * fy, uy = rz * fx - rx * fz, uz = rx * fy;
+  var dx = wx - e.x, dy = wy - e.y, dz = wz - e.z;
+  var cz = dx * fx + dy * fy + dz * fz;
+  var rect = glRect(), aspect = rect.w / rect.h, th = Math.tan(FOV / 2);
+  var ndcX = (dx * rx + dz * rz) / (cz * th * aspect);
+  var ndcY = (dx * ux + dy * uy + dz * uz) / (cz * th);
+  return { x: rect.x + (ndcX + 1) / 2 * rect.w, y: rect.y + (1 - ndcY) / 2 * rect.h, behind: cz <= 0.1, depth: cz };
+}
+function cellCenter(gx, gy) { var p = project(gx + 0.5, 0, gy + 0.5); return { x: p.x, y: p.y }; }
+function screenToCell(px, py) {
+  var rect = glRect();
+  if (px < rect.x || px > rect.x + rect.w || py < rect.y || py > rect.y + rect.h) return -1;
+  var ndcX = (px - rect.x) / rect.w * 2 - 1, ndcY = 1 - (py - rect.y) / rect.h * 2;
+  var e = camEye();
+  var fx = cam3.tx - e.x, fy = -e.y, fz = cam3.tz - e.z;
+  var fl = Math.hypot(fx, fy, fz); fx /= fl; fy /= fl; fz /= fl;
+  var rx = -fz, rz = fx; var rl = Math.hypot(rx, rz) || 1; rx /= rl; rz /= rl;
+  var ux = -rz * fy, uy = rz * fx - rx * fz, uz = rx * fy;
+  var th = Math.tan(FOV / 2), aspect = rect.w / rect.h;
+  var dx = fx + rx * ndcX * th * aspect + ux * ndcY * th;
+  var dy = fy + uy * ndcY * th;
+  var dz = fz + rz * ndcX * th * aspect + uz * ndcY * th;
+  if (dy >= -0.0001) return -1;
+  var s = -e.y / dy;
+  var gx = Math.floor(e.x + dx * s), gy = Math.floor(e.z + dz * s);
+  if (gx < 0 || gy < 0 || gx >= GRID || gy >= GRID) return -1;
+  return gy * GRID + gx;
+}
+
+/* ---------------- input ----------------
+   Tap = build/inspect/buttons. One-finger drag = orbit.
+   Pinch = zoom, two-finger drag = pan. 9px threshold keeps
+   tap-to-build exact — a drag never places. */
+var lastTap = { x: -999, y: -999, t: 0 };
+function handleTap(lx, ly) {
+  var now = Date.now();
+  if (now - lastTap.t < 350 && Math.abs(lx - lastTap.x) < 6 && Math.abs(ly - lastTap.y) < 6) return;
+  lastTap = { x: lx, y: ly, t: now };
+  audioInit();
+  var id = hitBtn(lx, ly);
+  if (id) { dispatch(id); return; }
+  if (screen === 'play' && !evModal && ly >= VP.y && ly <= VP.y + VP.h) {
+    var idx = screenToCell(lx, ly);
+    if (idx >= 0) gridTap(idx);
+  }
+}
+function gridTap(idx) {
+  if (selTool === 'inspect') { selCell = idx; sfx('click'); return; }
+  if (selTool === 'demolish') { if (S.grid[idx]) { demolish(idx); toast(t('demolished')); } return; }
+  placeBuilding(idx, selTool);
+}
+function dispatch(id) {
+  sfx('click');
+  var p = id.split(':');
+  if (id === 'help') { helpFrom = screen; screen = 'help'; return; }
+  if (id === 'back') { screen = helpFrom; return; }
+  if (id === 'lang') { setLang(LANG === 'id' ? 'en' : 'id'); return; }
+  if (id === 'sound') { settings.sound = !settings.sound; saveSettings(); if (settings.sound) audioInit(); return; }
+  if (id === 'music') { setMusic(!settings.music); if (settings.music) audioInit(); return; }
+  if (p[0] === 'slot') { startPlay(parseInt(p[1], 10)); return; }
+  if (p[0] === 'del') {
+    var i = parseInt(p[1], 10);
+    try { if (confirm(t('delConfirm'))) deleteSlot(i); } catch (e) { deleteSlot(i); }
+    return;
+  }
+  if (id === 'install') { doInstall(); return; }
+  if (id === 'exp') { lobbyExport(); return; }
+  if (id === 'imp') { lobbyImport(); return; }
+  if (id === 'menu') { if (S) writeSlot(curSlot); screen = 'lobby'; return; }
+  if (id === 'pause') { if (S) S.paused = !S.paused; return; }
+  if (id === 'speed') { if (S) S.speed = S.speed >= 2 ? 1 : S.speed + 1; return; }
+  if (id === 'code') { inGameCode(); return; }
+  if (id === 'zin') { cam3.dist *= 0.8; clampCam(); return; }
+  if (id === 'zout') { cam3.dist *= 1.25; clampCam(); return; }
+  if (id === 'zhome') { camHome(); return; }
+  if (p[0] === 'tool') { selTool = p[1]; if (selTool !== 'inspect') selCell = -1; return; }
+  if (p[0] === 'page') { palPage = Math.max(0, Math.min(Math.ceil(TOOLS.length / 8) - 1, palPage + parseInt(p[1], 10))); return; }
+  if (id === 'act:demolish') { if (selCell >= 0) { demolish(selCell); toast(t('demolished')); } return; }
+  if (id === 'act:repair') { if (selCell >= 0) repair(selCell); return; }
+  if (p[0] === 'ev') { if (evModal) eventAction(evModal.buttons[parseInt(p[1], 10)].act); return; }
+}
+function lobbyExport() {
+  var n = 1;
+  try { n = parseInt(prompt(t('slot') + ' (1-3):', '1'), 10) || 1; } catch (e) {}
+  var saved = readSlot(Math.max(0, Math.min(2, n - 1)));
+  if (!saved) { toast(t('empty')); return; }
+  var keep = S; S = saved;
+  var code = exportCode(); S = keep;
+  try { prompt(t('codeExported'), code); } catch (e) {}
+}
+function lobbyImport() {
+  var code = '';
+  try { code = prompt(t('codePrompt'), '') || ''; } catch (e) {}
+  if (!code) return;
+  if (importCode(code.trim())) {
+    var n = 1;
+    try { n = parseInt(prompt(t('slot') + ' (1-3):', '1'), 10) || 1; } catch (e) {}
+    writeSlot(Math.max(0, Math.min(2, n - 1)));
+    toast('✔ ' + t('import_'));
+  } else toast(t('codeBad'));
+}
+function inGameCode() {
+  var code = '';
+  try { code = prompt(t('codePrompt') + '\n' + t('codeExported') + '\n' + exportCode(), '') || ''; } catch (e) {}
+  if (code && code.trim() && code.trim() !== exportCode()) {
+    if (importCode(code.trim())) { refresh(); resetLife(); writeSlot(curSlot); toast('✔ ' + t('import_')); }
+    else toast(t('codeBad'));
+  }
+}
+var gest = null;
+function bindInput() {
+  function pos(e, i) {
+    var t = (e.touches && e.touches[i]) || (e.changedTouches && e.changedTouches[i]) || e;
+    return toLogical(t.clientX, t.clientY);
+  }
+  function down(e) {
+    audioInit();
+    if (e.touches && e.touches.length === 2) {
+      var a = pos(e, 0), b = pos(e, 1);
+      gest = { mode: 'pinch', d: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 };
+      return;
+    }
+    var p = pos(e, 0);
+    var inCity = screen === 'play' && !evModal && p.y >= VP.y && p.y <= VP.y + VP.h;
+    gest = { mode: 'tap', sx: p.x, sy: p.y, lx: p.x, ly: p.y, canOrbit: inCity && !hitBtn(p.x, p.y),
+             right: e.button === 2 };
+  }
+  function move(e) {
+    if (!gest) return;
+    if (gest.mode === 'pinch') {
+      if (!e.touches || e.touches.length !== 2) return;
+      var a = pos(e, 0), b = pos(e, 1);
+      var d = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+      if (gest.d > 0 && d > 0) cam3.dist *= gest.d / d;
+      panCam(mx - gest.mx, my - gest.my);
+      clampCam();
+      gest.d = d; gest.mx = mx; gest.my = my;
+      return;
+    }
+    var p = pos(e, 0);
+    if (gest.mode === 'tap' && gest.canOrbit && Math.hypot(p.x - gest.sx, p.y - gest.sy) > 9)
+      gest.mode = gest.right ? 'pan' : 'orbit';
+    if (gest.mode === 'orbit') {
+      cam3.yaw -= (p.x - gest.lx) * 0.009;
+      cam3.pitch += (p.y - gest.ly) * 0.006;
+      clampCam();
+    } else if (gest.mode === 'pan') {
+      panCam(p.x - gest.lx, p.y - gest.ly);
+      clampCam();
+    }
+    gest.lx = p.x; gest.ly = p.y;
+  }
+  function panCam(dxPx, dyPx) {
+    /* move the ground target opposite the finger, in camera axes */
+    var s = cam3.dist * 0.0016;
+    var fx = -Math.sin(cam3.yaw), fz = -Math.cos(cam3.yaw);
+    var rx = -fz, rz = fx;
+    cam3.tx -= (rx * dxPx - fx * dyPx) * s;
+    cam3.tz -= (rz * dxPx - fz * dyPx) * s;
+  }
+  function up(e) {
+    if (!gest) return;
+    var g = gest; gest = null;
+    if (g.mode === 'tap') { var p = pos(e, 0); handleTap(p.x, p.y); }
+  }
+  cv.addEventListener('touchstart', function (e) { e.preventDefault(); down(e); }, { passive: false });
+  cv.addEventListener('touchmove', function (e) { e.preventDefault(); move(e); }, { passive: false });
+  cv.addEventListener('touchend', function (e) { e.preventDefault(); up(e); }, { passive: false });
+  cv.addEventListener('touchcancel', function () { gest = null; }, { passive: false });
+  cv.addEventListener('mousedown', function (e) { down(e); });
+  cv.addEventListener('mousemove', function (e) { if (gest) move(e); });
+  cv.addEventListener('mouseup', function (e) { up(e); });
+  cv.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  cv.addEventListener('wheel', function (e) {
+    if (screen === 'play' && !evModal) { cam3.dist *= e.deltaY < 0 ? 0.9 : 1.11; clampCam(); }
+  }, { passive: true });
+}
+
+function rr(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+function txt(s, x, y, size, color, align, weight) {
+  ctx.fillStyle = color; ctx.font = (weight || '600') + ' ' + size + 'px system-ui,sans-serif';
+  ctx.textAlign = align || 'left'; ctx.textBaseline = 'middle';
+  ctx.fillText(s, x, y);
+}
+function wrapText(s, maxw, size) {
+  ctx.font = '600 ' + size + 'px system-ui,sans-serif';
+  var words = String(s).split(' '), lines = [], cur = '';
+  words.forEach(function (w) {
+    var test = cur ? cur + ' ' + w : w;
+    if (ctx.measureText(test).width > maxw && cur) { lines.push(cur); cur = w; } else cur = test;
+  });
+  if (cur) lines.push(cur);
+  return lines;
+}
+function drawBtn(id, x, y, w, h, label, opts) {
+  opts = opts || {};
+  pushBtn(id, x, y, w, h);
+  /* soft drop shadow (manual offset, cheap on mobile GPUs) */
+  ctx.fillStyle = 'rgba(6,30,42,.28)';
+  rr(x, y + 2.5, w, h, 12); ctx.fill();
+  ctx.fillStyle = opts.bg || '#1d5f7a';
+  rr(x, y, w, h, 12); ctx.fill();
+  /* subtle top highlight for a softer, less flat panel feel */
+  ctx.fillStyle = 'rgba(255,255,255,.10)';
+  rr(x + 1.5, y + 1.5, w - 3, Math.max(6, h * 0.42), 9); ctx.fill();
+  ctx.strokeStyle = opts.sel ? '#ffd94d' : 'rgba(255,255,255,.30)';
+  ctx.lineWidth = opts.sel ? 3 : 1; ctx.stroke();
+  var lines = String(label).split('\n');
+  lines.forEach(function (ln, i) {
+    txt(ln, x + w / 2, y + h / 2 + (i - (lines.length - 1) / 2) * ((opts.size || 14) + 2), opts.size || 14, opts.fg || '#fff', 'center', '700');
+  });
+}
+/* deterministic per-tile variation hash (stable across frames) */
+function tileHash(x, y) {
+  var h = (x * 374761393 + y * 668265263) ^ 0x5bf03635;
+  h = (h ^ (h >> 13)) * 1274126177;
+  return ((h ^ (h >> 16)) >>> 0) / 4294967295;
+}
+var life = { cars: [], peds: [], emotes: [], t: 0, emoteT: 1200, emoteTotal: 0, president: null, presDay: 3, presT: 0, disaster: null, disCooldown: 0, disHappyUntil: 0, fireTruck: null, patrol: null, sirens: {}, cryT: 0, cries: 0 };
+function resetLife() { life = { cars: [], peds: [], emotes: [], t: 0, emoteT: 1200, emoteTotal: 0, president: null, presDay: 3, presT: 0, disaster: null, disCooldown: 0, disHappyUntil: 0, fireTruck: null, patrol: null, sirens: {}, cryT: 0, cries: 0 }; }
+var CAR_COLS = ['#e14b4b', '#3a6ea5', '#f2b134', '#3f9e4d', '#8e5bb5', '#e8873a', '#e8e8e8', '#2aa8a0'];
+var PED_COLS = ['#e14b4b', '#3a6ea5', '#f2b134', '#3f9e4d', '#ff7eb0', '#8e5bb5', '#2aa8a0', '#e8873a'];
+var DIRS4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+function roadAt(x, y) { var c = cellAt(x, y); return !!(c && c.t === 'road'); }
+function isIntersection(x, y) {
+  if (!roadAt(x, y)) return false;
+  var n = 0;
+  [[1,0],[-1,0],[0,1],[0,-1]].forEach(function (d) { if (roadAt(x + d[0], y + d[1])) n++; });
+  return n >= 3;
+}
+function roadTiles() {
+  var out = [];
+  for (var i = 0; i < S.grid.length; i++) if (S.grid[i] && S.grid[i].t === 'road') out.push(i);
+  return out;
+}
+function activeTiles() {
+  var out = [];
+  for (var i = 0; i < S.grid.length; i++) {
+    var c = S.grid[i];
+    if (c && c.on && c.t !== 'road' && c.t !== 'power' && c.t !== 'solar' && c.t !== 'water') out.push(i);
+  }
+  return out;
+}
+function spawnCar(roads) {
+  for (var tries = 0; tries < 8; tries++) {
+    var idx = roads[(Math.random() * roads.length) | 0];
+    var x = idx % GRID, y = (idx / GRID) | 0;
+    var opts = DIRS4.filter(function (d) { return roadAt(x + d[0], y + d[1]); });
+    if (!opts.length) continue;
+    var d = opts[(Math.random() * opts.length) | 0];
+    life.cars.push({
+      fx: x + 0.5, fy: y + 0.5, tx: x + d[0], ty: y + d[1], dx: d[0], dy: d[1],
+      sp: 0.85 + Math.random() * 0.55,
+      col: CAR_COLS[(Math.random() * CAR_COLS.length) | 0],
+      kind: Math.random() < 0.35 ? 'motor' : 'car'
+    });
+    return;
+  }
+}
+var PED_OFF = 0.40;   /* kerb offset: on the pale curb strip at the road edge */
+function pedWaypoint(tx, ty, dx, dy) {
+  /* sidewalk point of tile (tx,ty) when heading (dx,dy): right-hand
+     kerb, clear of the car lane (cars sit 0.16 off centre) */
+  return { x: tx + 0.5 - dy * PED_OFF, y: ty + 0.5 + dx * PED_OFF };
+}
+function roadAccessTiles(idx) {
+  var x = idx % GRID, y = (idx / GRID) | 0, out = [];
+  DIRS4.forEach(function (d) {
+    if (roadAt(x + d[0], y + d[1])) out.push((y + d[1]) * GRID + (x + d[0]));
+  });
+  return out;
+}
+function bfsRoads(start) {
+  var dist = {}, parent = {}, q = [start];
+  dist[start] = 0; parent[start] = -1;
+  while (q.length) {
+    var cur = q.shift(), cx = cur % GRID, cy = (cur / GRID) | 0;
+    for (var i = 0; i < 4; i++) {
+      var nx = cx + DIRS4[i][0], ny = cy + DIRS4[i][1];
+      if (!roadAt(nx, ny)) continue;
+      var ni = ny * GRID + nx;
+      if (dist[ni] === undefined) { dist[ni] = dist[cur] + 1; parent[ni] = cur; q.push(ni); }
+    }
+  }
+  return { dist: dist, parent: parent };
+}
+function pathTo(bfs, dest) {
+  if (bfs.dist[dest] === undefined) return null;
+  var path = [], cur = dest;
+  while (cur !== -1) { path.push(cur); cur = bfs.parent[cur]; }
+  return path.reverse();
+}
+/* Plan a purposeful trip: from the road tile the citizen stands on to a
+   reachable active building, following sidewalks the whole way. Homes
+   are preferred as the return leg; shops/school/park/office/clinic/
+   university etc. as destinations. Unreachable buildings are never
+   chosen, so citizens never cut across empty land. */
+function planTrip(p, startTile, fromBuilding, goHome) {
+  var bfs = bfsRoads(startTile);
+  var cands = [];
+  activeTiles().forEach(function (idx) {
+    if (idx === fromBuilding) return;
+    var isHome = idx === p.home;
+    if (goHome && !isHome) return;
+    var acc = roadAccessTiles(idx), best = -1, bestD = 1e9;
+    acc.forEach(function (a) {
+      if (bfs.dist[a] !== undefined && bfs.dist[a] < bestD) { bestD = bfs.dist[a]; best = a; }
+    });
+    if (best < 0) return;
+    var t = S.grid[idx].t;
+    var w = isHome ? 3 : (t === 'house' || t === 'apart') ? 1 : 3;
+    cands.push({ idx: idx, acc: best, w: w });
+  });
+  if (!cands.length) return false;
+  var tot = 0; cands.forEach(function (c) { tot += c.w; });
+  var roll = Math.random() * tot, pick = cands[0];
+  for (var i = 0; i < cands.length; i++) { roll -= cands[i].w; if (roll <= 0) { pick = cands[i]; break; } }
+  p.path = pathTo(bfs, pick.acc);
+  p.dest = pick.idx;
+  p.mode = 'trip'; p.dwelling = false;
+  if (p.path.length < 2) {          /* destination fronts this very tile */
+    p.pathI = 1; arrivePed(p); return true;
+  }
+  p.pathI = 1;
+  var a = p.path[0], b = p.path[1];
+  p.dx = (b % GRID) - (a % GRID); p.dy = ((b / GRID) | 0) - ((a / GRID) | 0);
+  p.tx = b % GRID; p.ty = (b / GRID) | 0;
+  return true;
+}
+function arrivePed(p) {
+  p.tripDone = (p.tripDone || 0) + 1;
+  p.atBuilding = p.dest;
+  p.dwelling = true;
+  p.idle = 2000 + Math.random() * 3000;   /* stop / step inside a while */
+}
+function pedGather(p) {
+  /* no reachable trip yet: gather by an active building, barely move */
+  var spots = activeTiles();
+  if (spots.length) {
+    var idx = spots[(Math.random() * spots.length) | 0];
+    p.ax = (idx % GRID) + 0.5; p.ay = ((idx / GRID) | 0) + 0.5;
+    if (p.home < 0) p.home = idx;
+  } else { p.ax = GRID / 2; p.ay = GRID / 2; }
+  p.mode = 'gather'; p.dwelling = false;
+  p.fx = p.ax + (Math.random() - 0.5) * 0.7;
+  p.fy = p.ay + (Math.random() - 0.5) * 0.7;
+  p.tx = p.fx; p.ty = p.fy;
+  p.idle = 400 + Math.random() * 1600;
+}
+var PED_SKINS = ['#f2c79b', '#e8b48c', '#d99e6f', '#c98d64', '#a9714b'];
+var PED_HAIRS = ['#1c1a18', '#2a2724', '#3d2b1f', '#5a4636', '#8a8a8a'];
+var PED_PANTS = ['#3c4652', '#2b3442', '#5a4636', '#33526e', '#4a4a52', '#6e3b3b'];
+var PED_HIJAB = ['#7a5ba6', '#c65b8a', '#3a8a7a', '#d9a441', '#5b7ac6'];
+function spawnPed(roads) {
+  var hijab = Math.random() < 0.3;
+  var p = { fx: GRID / 2, fy: GRID / 2, tx: 0, ty: 0, dx: 1, dy: 0,
+            sp: 0.55 + Math.random() * 0.3,
+            col: PED_COLS[(Math.random() * PED_COLS.length) | 0],
+            skin: PED_SKINS[(Math.random() * PED_SKINS.length) | 0],
+            hair: hijab ? PED_HIJAB[(Math.random() * PED_HIJAB.length) | 0]
+                        : PED_HAIRS[(Math.random() * PED_HAIRS.length) | 0],
+            pants: PED_PANTS[(Math.random() * PED_PANTS.length) | 0],
+            hijab: hijab,
+            phase: Math.random() * 7, idle: 0, mode: 'gather',
+            ax: GRID / 2, ay: GRID / 2, home: -1, dest: -1, atBuilding: -1,
+            path: null, pathI: 0, dwelling: false, tripDone: 0 };
+  /* origin: an active home with road access, else any active building */
+  var homes = activeTiles().filter(function (idx) {
+    var t = S.grid[idx].t;
+    return (t === 'house' || t === 'apart') && roadAccessTiles(idx).length;
+  });
+  var origins = homes.length ? homes : activeTiles().filter(function (idx) {
+    return roadAccessTiles(idx).length;
+  });
+  if (origins.length) {
+    p.home = origins[(Math.random() * origins.length) | 0];
+    p.atBuilding = p.home;
+    var acc = roadAccessTiles(p.home);
+    var start = acc[(Math.random() * acc.length) | 0];
+    var w = pedWaypoint(start % GRID, (start / GRID) | 0, 1, 0);
+    p.fx = w.x; p.fy = w.y;
+    if (planTrip(p, start, p.home, false)) { life.peds.push(p); return; }
+  }
+  pedGather(p);
+  life.peds.push(p);
+}
+/* ---- Presiden: berkala berjalan menyusuri trotoar dikawal 2 pengawal,
+   menyapa warga (emot ❤️/🎉/👏 dari warga terdekat). Berangkat dari
+   Istana Presiden bila sudah dibangun; tanpa Istana kunjungan langka
+   dari jalan kota. Murni visual, tidak masuk save, membeku saat pause
+   karena updateLife berhenti. ---- */
+function istanaTile() {
+  for (var i = 0; i < S.grid.length; i++)
+    if (S.grid[i] && S.grid[i].t === 'istana' && S.grid[i].on) return i;
+  return -1;
+}
+function endPresidentVisit() {
+  life.president = null;
+  life.presDay = S.day + 4 + ((Math.random() * 4) | 0);
+}
+function startPresidentVisit() {
+  var ist = istanaTile(), startTile = -1;
+  if (ist >= 0) {
+    var acc = roadAccessTiles(ist);
+    if (!acc.length) return false;
+    startTile = acc[0];
+  } else {
+    var roads = roadTiles();
+    if (roads.length < 4) return false;
+    startTile = roads[(Math.random() * roads.length) | 0];
+  }
+  var pr = { fx: 0, fy: 0, tx: 0, ty: 0, dx: 1, dy: 0, sp: 0.6,
+             phase: Math.random() * 7, idle: 0, mode: 'trip',
+             home: ist, dest: -1, atBuilding: ist, path: null, pathI: 0,
+             dwelling: false, tripDone: 0, trail: [], guards: [] };
+  var w = pedWaypoint(startTile % GRID, (startTile / GRID) | 0, 1, 0);
+  pr.fx = w.x; pr.fy = w.y;
+  pr.guards = [0, 1].map(function (i) {
+    return { fx: pr.fx, fy: pr.fy, dx: 1, dy: 0, phase: Math.random() * 7, side: i ? 1 : -1 };
+  });
+  life.president = pr;
+  if (!planTrip(pr, startTile, ist, false)) { endPresidentVisit(); return false; }
+  return true;
+}
+function updateGuards(pr) {
+  pr.guards.forEach(function (g, gi) {
+    var back = 0.34 + gi * 0.2, acc = 0, t = null;
+    for (var i = pr.trail.length - 1; i > 0; i--) {
+      var a = pr.trail[i], b = pr.trail[i - 1];
+      var seg = Math.hypot(a.x - b.x, a.y - b.y);
+      if (acc + seg >= back) {
+        var f = seg > 0 ? (back - acc) / seg : 0;
+        t = { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, dx: a.dx, dy: a.dy };
+        break;
+      }
+      acc += seg;
+    }
+    if (!t) t = pr.trail[0] || { x: pr.fx, y: pr.fy, dx: pr.dx, dy: pr.dy };
+    g.fx = t.x - t.dy * 0.15 * g.side;
+    g.fy = t.y + t.dx * 0.15 * g.side;
+    g.dx = t.dx; g.dy = t.dy;
+  });
+}
+function updatePresident(dt) {
+  var pr = life.president;
+  if (!pr) {
+    if (S.day >= life.presDay) {
+      if (istanaTile() >= 0 || Math.random() < 0.25) {
+        if (startPresidentVisit()) return;
+      }
+      life.presDay = S.day + 3 + ((Math.random() * 4) | 0);
+    }
+    return;
+  }
+  /* citizens near the president greet him */
+  life.presT -= dt;
+  if (life.presT <= 0) {
+    life.presT = 900 + Math.random() * 900;
+    if (life.emotes.length < 4) {
+      var near = life.peds.filter(function (p) {
+        return Math.hypot(p.fx - pr.fx, p.fy - pr.fy) < 1.6;
+      });
+      if (near.length) {
+        var pool = ['❤️', '🎉', '👏'];
+        life.emotes.push({ txt: pool[(Math.random() * 3) | 0], age: 0, life: 2200,
+                           ped: near[(Math.random() * near.length) | 0], fx: 0, fy: 0 });
+        life.emoteTotal++;
+      }
+    }
+  }
+  if (pr.idle > 0) {
+    pr.idle -= dt;
+    if (pr.idle <= 0 && pr.dwelling) {
+      var curTile = Math.floor(pr.fy) * GRID + Math.floor(pr.fx);
+      var doneTour = pr.tripDone >= 3;
+      if (doneTour && (pr.home < 0 || pr.atBuilding === pr.home)) { endPresidentVisit(); return; }
+      var goHome = doneTour && pr.home >= 0;
+      if (!roadAt(Math.floor(pr.fx), Math.floor(pr.fy)) ||
+          (!planTrip(pr, curTile, pr.atBuilding, goHome) &&
+           !planTrip(pr, curTile, pr.atBuilding, false))) { endPresidentVisit(); return; }
+    }
+    updateGuards(pr);
+    return;
+  }
+  var target = pr.path[pr.pathI];
+  if (target === undefined || !roadAt(target % GRID, (target / GRID) | 0)) {
+    endPresidentVisit(); return;
+  }
+  var w = pedWaypoint(pr.tx, pr.ty, pr.dx, pr.dy);
+  var vx = w.x - pr.fx, vy = w.y - pr.fy;
+  var dist = Math.hypot(vx, vy), step = pr.sp * dt / 1000;
+  if (dist <= step) {
+    pr.fx = w.x; pr.fy = w.y;
+    pr.pathI++;
+    if (pr.pathI >= pr.path.length) arrivePed(pr);
+    else {
+      var a = pr.path[pr.pathI - 1], b = pr.path[pr.pathI];
+      pr.dx = (b % GRID) - (a % GRID); pr.dy = ((b / GRID) | 0) - ((a / GRID) | 0);
+      pr.tx = b % GRID; pr.ty = (b / GRID) | 0;
+    }
+  } else {
+    pr.fx += vx / dist * step;
+    pr.fy += vy / dist * step;
+  }
+  var last = pr.trail[pr.trail.length - 1];
+  if (!last || Math.hypot(pr.fx - last.x, pr.fy - last.y) > 0.04) {
+    pr.trail.push({ x: pr.fx, y: pr.fy, dx: pr.dx, dy: pr.dy });
+    if (pr.trail.length > 240) pr.trail.shift();
+  }
+  updateGuards(pr);
+}
+/* ---- bencana: gempa/kebakaran/banjir/badai. Warga panik berlari
+   menjauh menyusuri trotoar + emot panik + suara; polisi/damkar aktif
+   mengurangi dampak; truk damkar datang menyemprot kebakaran. ---- */
+function serviceOn(type) {
+  for (var i = 0; i < S.grid.length; i++) {
+    var c = S.grid[i];
+    if (c && c.t === type && c.on && !c.broken) return i;
+  }
+  return -1;
+}
+function planFlee(p, fx, fy) {
+  var start = Math.floor(p.fy) * GRID + Math.floor(p.fx);
+  if (!roadAt(start % GRID, (start / GRID) | 0)) return false;
+  var bfs = bfsRoads(start), best = null, bestScore = -1;
+  activeTiles().forEach(function (idx) {
+    var bx = idx % GRID, by = (idx / GRID) | 0;
+    var d = Math.hypot(bx - fx, by - fy);
+    if (d < 5) return;
+    roadAccessTiles(idx).forEach(function (acc) {
+      if (bfs.dist[acc] === undefined) return;
+      var score = d + Math.random() * 4;
+      if (score > bestScore) { bestScore = score; best = { idx: idx, acc: acc }; }
+    });
+  });
+  if (!best) return false;
+  p.dest = best.idx; p.dwelling = false;
+  p.path = pathTo(bfs, best.acc); p.pathI = 1; p.mode = 'trip';
+  if (p.path.length < 2) { arrivePed(p); return true; }
+  var a = p.path[0], b = p.path[1];
+  p.dx = (b % GRID) - (a % GRID); p.dy = ((b / GRID) | 0) - ((a / GRID) | 0);
+  p.tx = b % GRID; p.ty = (b / GRID) | 0;
+  return true;
+}
+function breakBuildings(n, cx, cy) {
+  var cands = [];
+  for (var i = 0; i < S.grid.length; i++) {
+    var c = S.grid[i];
+    if (c && c.t !== 'road' && c.t !== 'park' && !c.broken)
+      cands.push({ i: i, d: Math.hypot((i % GRID) - cx, ((i / GRID) | 0) - cy) + Math.random() * 6 });
+  }
+  cands.sort(function (a, b) { return a.d - b.d; });
+  var broken = 0;
+  for (var k = 0; k < Math.min(n, cands.length); k++) {
+    S.grid[cands[k].i].broken = true; broken++;
+  }
+  return broken;
+}
+function triggerDisaster(type) {
+  if (!S || life.disaster) return false;
+  var act = activeTiles().filter(function (i) {
+    var t = S.grid[i].t;
+    return t !== 'park' && t !== 'power' && t !== 'water' && t !== 'solar';
+  });
+  if (!act.length) return false;
+  var idx = act[(Math.random() * act.length) | 0];
+  var x = idx % GRID, y = (idx / GRID) | 0;
+  var hasFire = serviceOn('fire') >= 0, hasPolice = serviceOn('police') >= 0;
+  var dur = type === 'quake' ? 6000 : type === 'flood' ? 14000
+          : type === 'storm' ? 12000 : (hasFire ? 8000 : 17000);
+  life.disaster = { type: type, idx: idx, x: x, y: y, t: 0, dur: dur,
+                    emoteT: 0, damaged: 0, lightning: 0 };
+  life.disHappyUntil = S.day + 2;
+  if (type === 'quake') {
+    var n = 2 + ((Math.random() * 3) | 0);
+    if (hasPolice && hasFire) n = Math.max(1, n - 2);
+    else if (hasPolice || hasFire) n = Math.max(1, n - 1);
+    life.disaster.damaged = breakBuildings(n, x, y);
+    refresh();
+  }
+  if (type === 'fire' && hasFire) spawnFireTruck(idx);
+  /* warga panik: berlari menjauh menyusuri trotoar */
+  life.peds.forEach(function (p) {
+    p.panic = true; p.idle = 0;
+    if (!planFlee(p, x, y) && p.home >= 0) {
+      var cur = Math.floor(p.fy) * GRID + Math.floor(p.fx);
+      if (roadAt(cur % GRID, (cur / GRID) | 0)) planTrip(p, cur, p.atBuilding, true);
+    }
+  });
+  /* presiden ikut mengungsi pulang */
+  if (life.president) {
+    var pr = life.president;
+    pr.sp = 1.15; pr.idle = 0;
+    var cur2 = Math.floor(pr.fy) * GRID + Math.floor(pr.fx);
+    if (pr.home < 0 || !roadAt(cur2 % GRID, (cur2 / GRID) | 0) ||
+        !planTrip(pr, cur2, pr.atBuilding, true)) endPresidentVisit();
+    else pr.tripDone = 99;  /* langsung selesai setelah sampai istana */
+  }
+  toast(t('dis_' + type));
+  sfx('event');
+  return true;
+}
+function endDisaster() {
+  var dis = life.disaster;
+  if (!dis) return;
+  var hasFire = serviceOn('fire') >= 0, hasPolice = serviceOn('police') >= 0;
+  if (dis.type === 'fire') {
+    if (S.grid[dis.idx]) { S.grid[dis.idx].broken = true; dis.damaged++; }
+    if (!hasFire && Math.random() < 0.6) dis.damaged += breakBuildings(1, dis.x, dis.y);
+  } else if (dis.type === 'storm' && !(hasPolice && hasFire)) {
+    dis.damaged += breakBuildings(1, dis.x, dis.y);
+  } else if (dis.type === 'flood' && !hasPolice && Math.random() < 0.5) {
+    dis.damaged += breakBuildings(1, dis.x, dis.y);
+  }
+  life.disaster = null;
+  life.disCooldown = S.day + 6;
+  life.peds.forEach(function (p) {
+    p.panic = false;
+    if (life.emotes.length < 6 && Math.random() < 0.5) {
+      life.emotes.push({ txt: Math.random() < 0.5 ? '😮‍💨' : '😊', age: 0, life: 2200, ped: p, fx: 0, fy: 0 });
+      life.emoteTotal++;
+    }
+  });
+  toast(t('dis_over'));
+  refresh();
+}
+function panicCry() {
+  if (!AC || !settings.sound || life.cries >= 2) return;
+  try {
+    life.cries++;
+    var o = AC.createOscillator(), g = AC.createGain();
+    var t0 = AC.currentTime;
+    var f0 = 750 + Math.random() * 450;
+    o.type = 'sine';
+    o.frequency.setValueAtTime(f0, t0);
+    o.frequency.exponentialRampToValueAtTime(f0 * 0.55, t0 + 0.32);
+    g.gain.setValueAtTime(0, t0);
+    g.gain.linearRampToValueAtTime(0.022, t0 + 0.05);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.38);
+    o.connect(g); g.connect(AC.destination);
+    o.start(t0); o.stop(t0 + 0.42);
+    o.onended = function () { life.cries--; };
+  } catch (e) { life.cries--; }
+}
+function updateDisaster(dt) {
+  var dis = life.disaster;
+  if (!dis) {
+    /* bencana acak jarang, hanya kota yang sudah berkembang */
+    if (D && D.pop >= 30 && S.day >= 8 && S.day >= life.disCooldown &&
+        Math.random() < dt * 0.000004) {
+      var types = ['quake', 'fire', 'flood', 'storm'];
+      triggerDisaster(types[(Math.random() * 4) | 0]);
+    }
+    return;
+  }
+  dis.t += dt;
+  dis.emoteT -= dt;
+  if (dis.emoteT <= 0) {
+    dis.emoteT = 500 + Math.random() * 500;
+    if (life.peds.length && life.emotes.length < 6) {
+      var pool = ['😱', '🆘', '😭'];
+      life.emotes.push({ txt: pool[(Math.random() * 3) | 0], age: 0, life: 2000,
+                         ped: life.peds[(Math.random() * life.peds.length) | 0], fx: 0, fy: 0 });
+      life.emoteTotal++;
+    }
+    panicCry();
+  }
+  if (dis.type === 'storm' && Math.random() < dt * 0.0004) {
+    dis.lightning = 140;
+    if (AC && settings.sound) beep(58, 0.7, 'sawtooth', 0.03);
+  }
+  if (dis.lightning > 0) dis.lightning -= dt;
+  if (life.fireTruck) updateFireTruck(dt);
+  if (dis.t >= dis.dur) endDisaster();
+}
+/* ---- truk damkar + mobil patroli polisi (sirene + rotator) ---- */
+function vehiclePath(fromTile, toTile) {
+  var bfs = bfsRoads(fromTile);
+  if (bfs.dist[toTile] === undefined) return null;
+  return pathTo(bfs, toTile);
+}
+function spawnFireTruck(fireIdx) {
+  var st = serviceOn('fire');
+  if (st < 0) return;
+  var from = roadAccessTiles(st)[0], to = roadAccessTiles(fireIdx)[0];
+  if (from === undefined || to === undefined) return;
+  var path = vehiclePath(from, to);
+  if (!path) return;
+  life.fireTruck = { fx: (from % GRID) + 0.5, fy: ((from / GRID) | 0) + 0.5,
+                     dx: 1, dy: 0, path: path, pathI: 1, sp: 1.7,
+                     emergency: true, state: 'go', fireIdx: fireIdx };
+  var a = path[0], b = path[1] || path[0];
+  life.fireTruck.dx = (b % GRID) - (a % GRID) || 1;
+  life.fireTruck.dy = ((b / GRID) | 0) - ((a / GRID) | 0);
+}
+function driveVehicle(v, dt) {
+  if (v.pathI >= v.path.length) return true;
+  var target = v.path[v.pathI];
+  var tx = (target % GRID) + 0.5, ty = ((target / GRID) | 0) + 0.5;
+  var vx = tx - v.fx, vy = ty - v.fy;
+  var dist = Math.hypot(vx, vy), step = v.sp * dt / 1000;
+  if (dist <= step) {
+    v.fx = tx; v.fy = ty; v.pathI++;
+    if (v.pathI < v.path.length) {
+      var a = v.path[v.pathI - 1], b = v.path[v.pathI];
+      v.dx = (b % GRID) - (a % GRID); v.dy = ((b / GRID) | 0) - ((a / GRID) | 0);
+    }
+    return v.pathI >= v.path.length;
+  }
+  v.fx += vx / dist * step; v.fy += vy / dist * step;
+  return false;
+}
+function updateFireTruck(dt) {
+  var ft = life.fireTruck;
+  if (!ft) return;
+  if (ft.state === 'go' && driveVehicle(ft, dt)) ft.state = 'spray';
+  if (!life.disaster || life.disaster.type !== 'fire') life.fireTruck = null;
+}
+function updatePatrol(dt) {
+  var st = serviceOn('police');
+  if (st < 0) { life.patrol = null; return; }
+  if (!life.patrol) {
+    var from = roadAccessTiles(st)[0];
+    if (from === undefined) return;
+    life.patrol = { fx: (from % GRID) + 0.5, fy: ((from / GRID) | 0) + 0.5,
+                    dx: 1, dy: 0, path: [from], pathI: 1, sp: 1.15, emergency: false };
+  }
+  var v = life.patrol;
+  v.emergency = !!life.disaster;
+  v.sp = v.emergency ? 1.7 : 1.15;
+  if (v.pathI >= v.path.length) {
+    var roads = roadTiles();
+    var dest = roads[(Math.random() * roads.length) | 0];
+    var cur = Math.floor(v.fy) * GRID + Math.floor(v.fx);
+    var path = vehiclePath(cur, dest);
+    if (path && path.length > 1) { v.path = path; v.pathI = 1; }
+    else { v.path = [cur]; v.pathI = 1; return; }
+  }
+  /* patroli normal berhenti di lampu merah; darurat menerobos */
+  var target = v.path[v.pathI];
+  if (!v.emergency && target !== undefined &&
+      isIntersection(target % GRID, (target / GRID) | 0) &&
+      !(Math.floor(v.fx) === target % GRID && Math.floor(v.fy) === ((target / GRID) | 0)) &&
+      Math.hypot((target % GRID) + 0.5 - v.fx, ((target / GRID) | 0) + 0.5 - v.fy) < 0.92 &&
+      !lightGreen(v.dx !== 0)) return;
+  driveVehicle(v, dt);
+}
+/* konstruksi bertahap: progres maju saat bermain (pause membeku),
+   status tersimpan di save (construct/buildT per sel) */
+function updateConstruction(dt) {
+  var any = false, finished = false;
+  for (var i = 0; i < S.grid.length; i++) {
+    var c = S.grid[i];
+    if (!c || !c.construct) continue;
+    any = true;
+    c.buildT = (c.buildT || 0) + dt;
+    if (c.buildT >= c.construct) {
+      c.construct = 0; c.buildT = 0; finished = true;
+      if (life.emotes.length < 6) {
+        life.emotes.push({ txt: '✨', age: 0, life: 1800, ped: null,
+                           fx: (i % GRID) + 0.5, fy: ((i / GRID) | 0) + 0.5 });
+        life.emoteTotal++;
+      }
+    }
+  }
+  if (any && Math.random() < dt * 0.0016) beep(170 + Math.random() * 60, 0.05, 'square', 0.014);
+  if (finished) { refresh(); checkMissions(); sfx('success'); writeSlot(curSlot); }
+}
+function completeConstruction() {
+  var done = false;
+  for (var i = 0; i < S.grid.length; i++) {
+    var c = S.grid[i];
+    if (c && c.construct) { c.construct = 0; c.buildT = 0; done = true; }
+  }
+  if (done) { refresh(); checkMissions(); }
+  return done;
+}
+/* sirene dua nada, maks 2 bersamaan, volume ikut jarak kamera, ikut mute */
+function sirenUpdate() {
+  var sources = [];
+  if (life.patrol) sources.push({ key: 'patrol', v: life.patrol, f: [660, 880] });
+  if (life.fireTruck) sources.push({ key: 'fire', v: life.fireTruck, f: [700, 950] });
+  if (!AC || !settings.sound) sources = [];
+  var seen = {};
+  sources.slice(0, 2).forEach(function (src) {
+    seen[src.key] = true;
+    var d = Math.hypot(src.v.fx - cam3.tx, src.v.fy - cam3.tz);
+    var vol = Math.max(0, 0.034 * (1 - d / 20));
+    var cur = life.sirens[src.key];
+    if (!cur) {
+      try {
+        var o = AC.createOscillator(), g = AC.createGain();
+        o.type = 'triangle'; o.frequency.value = src.f[0];
+        g.gain.value = 0;
+        o.connect(g); g.connect(AC.destination); o.start();
+        cur = life.sirens[src.key] = { o: o, g: g, hi: false, t: 0 };
+      } catch (e) { return; }
+    }
+    cur.t += 16;
+    if (cur.t > 340) {
+      cur.t = 0; cur.hi = !cur.hi;
+      try { cur.o.frequency.setValueAtTime(src.f[cur.hi ? 1 : 0], AC.currentTime); } catch (e) {}
+    }
+    try { cur.g.gain.setTargetAtTime(vol, AC.currentTime, 0.1); } catch (e) {}
+  });
+  Object.keys(life.sirens).forEach(function (k) {
+    if (!seen[k]) {
+      try { life.sirens[k].o.stop(); } catch (e) {}
+      delete life.sirens[k];
+    }
+  });
+}
+function spawnEmote() {
+  if (!D || D.pop <= 0 || life.emotes.length >= 4) return;
+  var pool;
+  if (D.powDemand > D.powSupply || D.watDemand > D.watSupply || D.happy < 40) pool = ['😠', '💢', '😖'];
+  else if (D.happy >= 65) pool = ['😊', '❤️', '🎉', '😍'];
+  else if (S && S.season === 1) pool = ['🥵', '🍦', '☀️', '🙂'];
+  else if (S && S.season === 3) pool = ['🥶', '❄️', '☕', '🙂'];
+  else if (S && S.season === 0) pool = ['🌸', '😊', '☕', '🙂'];
+  else pool = ['💤', '🛒', '💬', '☕', '🙂'];
+  var e = { txt: pool[(Math.random() * pool.length) | 0], age: 0, life: 2200, ped: null, fx: 0, fy: 0 };
+  if (life.peds.length && Math.random() < 0.7) {
+    e.ped = life.peds[(Math.random() * life.peds.length) | 0];
+  } else {
+    var spots = activeTiles();
+    if (!spots.length) return;
+    var idx = spots[(Math.random() * spots.length) | 0];
+    e.fx = (idx % GRID) + 0.5; e.fy = ((idx / GRID) | 0) + 0.5;
+  }
+  life.emotes.push(e);
+  life.emoteTotal++;
+}
+function updateLife(dt) {
+  if (!S || !D) return;
+  updatePresident(dt);
+  updateDisaster(dt);
+  updateConstruction(dt);
+  updatePatrol(dt);
+  sirenUpdate();
+  life.t += dt;
+  /* reconcile street population a few times a second */
+  if (life.t >= 350) {
+    life.t = 0;
+    var roads = roadTiles();
+    var carTarget = roads.length < 2 ? 0 :
+      Math.min(12, 1 + Math.floor(roads.length / 3) + Math.floor(D.pop / 25));
+    var pedTargetN = Math.min(20, Math.ceil(D.pop / 2));
+    var add = 0;
+    while (life.cars.length < carTarget && add++ < 3) spawnCar(roads);
+    while (life.cars.length > carTarget) life.cars.pop();
+    add = 0;
+    while (life.peds.length < pedTargetN && add++ < 4) spawnPed(roads);
+    while (life.peds.length > pedTargetN) life.peds.pop();
+    /* gatherers set off on a real trip as soon as one is reachable */
+    life.peds.forEach(function (p) {
+      if (p.mode !== 'gather') return;
+      var acc = p.home >= 0 && S.grid[p.home] ? roadAccessTiles(p.home) : [];
+      if (acc.length) {
+        var w = pedWaypoint(acc[0] % GRID, (acc[0] / GRID) | 0, 1, 0);
+        var keepX = p.fx, keepY = p.fy;
+        p.fx = w.x; p.fy = w.y;
+        if (!planTrip(p, acc[0], p.home, false)) { p.fx = keepX; p.fy = keepY; }
+      }
+    });
+  }
+  /* cars follow the road network, turning at junctions and U-turning
+     only at dead ends; a demolished road simply removes the car */
+  for (var i = life.cars.length - 1; i >= 0; i--) {
+    var car = life.cars[i];
+    if (!roadAt(car.tx, car.ty)) { life.cars.splice(i, 1); continue; }
+    var cx = car.tx + 0.5, cy = car.ty + 0.5;
+    var vx = cx - car.fx, vy = cy - car.fy;
+    var dist = Math.hypot(vx, vy);
+    var step = car.sp * dt / 1000 * ((S && S.season === 3 && !car.emergency) ? 0.72 : 1);
+    if (!car.emergency && dist < 0.92 && isIntersection(car.tx, car.ty) &&
+        !(Math.floor(car.fx) === car.tx && Math.floor(car.fy) === car.ty) &&
+        !lightGreen(car.dx !== 0)) step = 0;
+    if (step > 0 && !car.emergency) {
+      for (var qi = 0; qi < life.cars.length; qi++) {
+        var oc = life.cars[qi];
+        if (oc === car) continue;
+        var relx = oc.fx - car.fx, rely = oc.fy - car.fy;
+        var ahead = relx * car.dx + rely * car.dy;
+        var side = Math.abs(relx * car.dy - rely * car.dx);
+        if (ahead > 0.15 && ahead < 0.62 && side < 0.3) { step = 0; break; }
+      }
+    }
+    if (dist <= step) {
+      car.fx = cx; car.fy = cy;
+      var opts = DIRS4.filter(function (d) { return roadAt(car.tx + d[0], car.ty + d[1]); });
+      if (!opts.length) { life.cars.splice(i, 1); continue; }
+      var fwd = opts.filter(function (d) { return !(d[0] === -car.dx && d[1] === -car.dy); });
+      var pool2 = fwd.length ? fwd : opts;
+      var straight = pool2.filter(function (d) { return d[0] === car.dx && d[1] === car.dy; });
+      var nd = (straight.length && Math.random() < 0.65) ? straight[0] :
+        pool2[(Math.random() * pool2.length) | 0];
+      car.dx = nd[0]; car.dy = nd[1];
+      car.tx += nd[0]; car.ty += nd[1];
+    } else {
+      car.fx += vx / dist * step;
+      car.fy += vy / dist * step;
+    }
+  }
+  /* citizens walk purposeful trips along the sidewalks: origin building
+     -> destination building on the road network, dwell, then head home
+     or on to the next destination */
+  for (var pi = life.peds.length - 1; pi >= 0; pi--) {
+    var p = life.peds[pi];
+    if (p.idle > 0) {
+      p.idle -= dt;
+      if (p.idle <= 0 && p.mode === 'trip' && p.dwelling) {
+        /* dwell over: go home, or on to another reachable destination */
+        var curTile = Math.floor(p.fy) * GRID + Math.floor(p.fx);
+        var goHome = p.atBuilding !== p.home && Math.random() < 0.55;
+        if (!roadAt(Math.floor(p.fx), Math.floor(p.fy)) ||
+            (!planTrip(p, curTile, p.atBuilding, goHome) &&
+             !planTrip(p, curTile, p.atBuilding, false))) pedGather(p);
+      }
+      continue;
+    }
+    if (p.mode === 'trip') {
+      var target = p.path[p.pathI];
+      if (target === undefined || !roadAt(target % GRID, (target / GRID) | 0) ||
+          !S.grid[p.dest]) {
+        /* road or destination demolished mid-trip: replan from here */
+        var here = Math.floor(p.fy) * GRID + Math.floor(p.fx);
+        if (!roadAt(Math.floor(p.fx), Math.floor(p.fy)) ||
+            !planTrip(p, here, p.atBuilding, p.atBuilding !== p.home)) pedGather(p);
+        continue;
+      }
+      var w = pedWaypoint(p.tx, p.ty, p.dx, p.dy);
+      var vx = w.x - p.fx, vy = w.y - p.fy;
+      var dist = Math.hypot(vx, vy), step = p.sp * dt / 1000 * (p.panic ? 1.85 : 1);
+      if (!p.panic && dist < 0.8 && isIntersection(p.tx, p.ty) &&
+          !(Math.floor(p.fx) === p.tx && Math.floor(p.fy) === p.ty) &&
+          !lightGreen(p.dx !== 0)) step = 0;
+      if (dist <= step) {
+        p.fx = w.x; p.fy = w.y;
+        p.pathI++;
+        if (p.pathI >= p.path.length) { arrivePed(p); continue; }
+        var a = p.path[p.pathI - 1], b = p.path[p.pathI];
+        p.dx = (b % GRID) - (a % GRID); p.dy = ((b / GRID) | 0) - ((a / GRID) | 0);
+        p.tx = b % GRID; p.ty = (b / GRID) | 0;
+      } else {
+        p.fx += vx / dist * step;
+        p.fy += vy / dist * step;
+      }
+    } else {
+      /* no reachable trip yet: shuffle a little around the anchor */
+      var gx = p.tx - p.fx, gy = p.ty - p.fy;
+      var gd = Math.hypot(gx, gy), gstep = p.sp * 0.4 * dt / 1000;
+      if (gd <= gstep || gd < 0.03) {
+        p.fx = p.tx; p.fy = p.ty;
+        p.idle = 900 + Math.random() * 2200;
+        var ang = Math.random() * Math.PI * 2, rad = Math.random() * 0.45;
+        p.tx = Math.max(0.3, Math.min(GRID - 0.3, p.ax + Math.cos(ang) * rad));
+        p.ty = Math.max(0.3, Math.min(GRID - 0.3, p.ay + Math.sin(ang) * rad));
+      } else {
+        p.fx += gx / gd * gstep;
+        p.fy += gy / gd * gstep;
+      }
+    }
+  }
+  /* emotion bubbles on a gentle cadence, never spamming */
+  life.emoteT -= dt;
+  if (life.emoteT <= 0) {
+    spawnEmote();
+    life.emoteT = 1500 + Math.random() * 1400;
+  }
+  for (var j = life.emotes.length - 1; j >= 0; j--) {
+    life.emotes[j].age += dt;
+    if (life.emotes[j].age >= life.emotes[j].life) life.emotes.splice(j, 1);
+  }
+}
+
+/* ---------------- WebGL renderer (hand-rolled, no libraries) ------
+   One merged static buffer for ground+buildings (rebuilt only when
+   the city changes) + one small dynamic buffer per frame for cars,
+   citizens, smoke and clouds. Vertex = pos3 + normal3 + color3;
+   a zero normal marks unlit vertices (windows, lamps, dashes). */
+var gl = null, glProg = null, bufStatic = null, bufDyn = null;
+var staticCount = 0, staticSig = '';
+var COLCACHE = {};
+function col(hex) {
+  if (COLCACHE[hex]) return COLCACHE[hex];
+  var n = parseInt(hex.slice(1), 16);
+  return COLCACHE[hex] = [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+}
+function shade(hex, f) { var c = col(hex); return [c[0] * f, c[1] * f, c[2] * f]; }
+function V(a, x, y, z, nx, ny, nz, c) { a.push(x, y, z, nx, ny, nz, c[0], c[1], c[2]); }
+function quad(a, p, n, c) {
+  V(a, p[0][0], p[0][1], p[0][2], n[0], n[1], n[2], c);
+  V(a, p[1][0], p[1][1], p[1][2], n[0], n[1], n[2], c);
+  V(a, p[2][0], p[2][1], p[2][2], n[0], n[1], n[2], c);
+  V(a, p[0][0], p[0][1], p[0][2], n[0], n[1], n[2], c);
+  V(a, p[2][0], p[2][1], p[2][2], n[0], n[1], n[2], c);
+  V(a, p[3][0], p[3][1], p[3][2], n[0], n[1], n[2], c);
+}
+function tri(a, p, n, c) {
+  for (var i = 0; i < 3; i++) V(a, p[i][0], p[i][1], p[i][2], n[0], n[1], n[2], c);
+}
+function rotPt(ry, rx, rz, x, y, z) {
+  var c, s, t;
+  if (rz) { c = Math.cos(rz); s = Math.sin(rz); t = x * c - y * s; y = x * s + y * c; x = t; }
+  if (rx) { c = Math.cos(rx); s = Math.sin(rx); t = y * c - z * s; z = y * s + z * c; y = t; }
+  if (ry) { c = Math.cos(ry); s = Math.sin(ry); t = x * c + z * s; z = -x * s + z * c; x = t; }
+  return [x, y, z];
+}
+function gbox(a, cx, cy, cz, w, h, d, c, ry, rx, rz) {
+  ry = ry || 0; rx = rx || 0; rz = rz || 0;
+  var hw = w / 2, hh = h / 2, hd = d / 2;
+  var faces = [
+    { n: [0, 0, 1],  p: [[-hw, -hh, hd], [hw, -hh, hd], [hw, hh, hd], [-hw, hh, hd]] },
+    { n: [0, 0, -1], p: [[hw, -hh, -hd], [-hw, -hh, -hd], [-hw, hh, -hd], [hw, hh, -hd]] },
+    { n: [1, 0, 0],  p: [[hw, -hh, hd], [hw, -hh, -hd], [hw, hh, -hd], [hw, hh, hd]] },
+    { n: [-1, 0, 0], p: [[-hw, -hh, -hd], [-hw, -hh, hd], [-hw, hh, hd], [-hw, hh, -hd]] },
+    { n: [0, 1, 0],  p: [[-hw, hh, hd], [hw, hh, hd], [hw, hh, -hd], [-hw, hh, -hd]] },
+    { n: [0, -1, 0], p: [[-hw, -hh, -hd], [hw, -hh, -hd], [hw, -hh, hd], [-hw, -hh, hd]] }
+  ];
+  faces.forEach(function (f) {
+    var n = rotPt(ry, rx, rz, f.n[0], f.n[1], f.n[2]);
+    var pts = f.p.map(function (q) {
+      var r = rotPt(ry, rx, rz, q[0], q[1], q[2]);
+      return [cx + r[0], cy + r[1], cz + r[2]];
+    });
+    quad(a, pts, n, c);
+  });
+}
+function gable(a, cx, y0, cz, w, h, d, cRoof, cEnd, axis) {
+  var hw = w / 2, hd = d / 2;
+  if (axis === 'z') { var t = w; w = d; d = t; hw = w / 2; hd = d / 2; }
+  /* ridge along local x */
+  var A = [cx - hw, y0, cz - hd], B = [cx + hw, y0, cz - hd],
+      C = [cx + hw, y0, cz + hd], D = [cx - hw, y0, cz + hd],
+      R1 = [cx - hw, y0 + h, cz], R2 = [cx + hw, y0 + h, cz];
+  var sl = Math.hypot(h, hd);
+  quad(a, [D, C, R2, R1], [0, hd / sl, h / sl], cRoof);
+  quad(a, [B, A, R1, R2], [0, hd / sl, -h / sl], shade2(cRoof, 0.88));
+  tri(a, [A, D, R1], [-1, 0, 0], cEnd);
+  tri(a, [C, B, R2], [1, 0, 0], shade2(cEnd, 0.92));
+  if (axis === 'z') { /* geometry already swapped via w/d; ridge runs along z visually through footprint */ }
+}
+function shade2(c, f) { return [c[0] * f, c[1] * f, c[2] * f]; }
+function gcyl(a, cx, cy, cz, r, h, c, seg, ry, rx, rz) {
+  seg = seg || 10; ry = ry || 0; rx = rx || 0; rz = rz || 0;
+  function P(x, y, z) { var q = rotPt(ry, rx, rz, x, y, z); return [cx + q[0], cy + q[1], cz + q[2]]; }
+  for (var i = 0; i < seg; i++) {
+    var a0 = i / seg * Math.PI * 2, a1 = (i + 1) / seg * Math.PI * 2;
+    var n0 = rotPt(ry, rx, rz, Math.sin(a0), 0, Math.cos(a0));
+    quad(a, [P(r * Math.sin(a0), -h / 2, r * Math.cos(a0)), P(r * Math.sin(a1), -h / 2, r * Math.cos(a1)),
+             P(r * Math.sin(a1), h / 2, r * Math.cos(a1)), P(r * Math.sin(a0), h / 2, r * Math.cos(a0))], n0, c);
+    var up = rotPt(ry, rx, rz, 0, 1, 0);
+    tri(a, [P(0, h / 2, 0), P(r * Math.sin(a0), h / 2, r * Math.cos(a0)), P(r * Math.sin(a1), h / 2, r * Math.cos(a1))], up, shade2(c, 1.06));
+  }
+}
+function gcone(a, cx, y0, cz, r, h, c, seg) {
+  seg = seg || 10;
+  for (var i = 0; i < seg; i++) {
+    var a0 = i / seg * Math.PI * 2, a1 = (i + 1) / seg * Math.PI * 2;
+    var nx = Math.sin((a0 + a1) / 2), nz = Math.cos((a0 + a1) / 2);
+    var nl = Math.hypot(nx * h, r, nz * h);
+    tri(a, [[cx + r * Math.sin(a0), y0, cz + r * Math.cos(a0)],
+            [cx + r * Math.sin(a1), y0, cz + r * Math.cos(a1)],
+            [cx, y0 + h, cz]], [nx * h / nl, r / nl, nz * h / nl], c);
+  }
+}
+function gsphere(a, cx, cy, cz, r, c, sy, unlit) {
+  sy = sy || 1;
+  var LAT = 6, LON = 9;
+  for (var i = 0; i < LAT; i++) {
+    var t0 = i / LAT * Math.PI, t1 = (i + 1) / LAT * Math.PI;
+    for (var j = 0; j < LON; j++) {
+      var p0 = j / LON * Math.PI * 2, p1 = (j + 1) / LON * Math.PI * 2;
+      function P(t, p) {
+        return [cx + r * Math.sin(t) * Math.sin(p), cy + r * sy * Math.cos(t), cz + r * Math.sin(t) * Math.cos(p)];
+      }
+      var tm = (t0 + t1) / 2, pm = (p0 + p1) / 2;
+      var n = unlit ? [0, 0, 0]
+        : [Math.sin(tm) * Math.sin(pm), Math.cos(tm), Math.sin(tm) * Math.cos(pm)];
+      quad(a, [P(t0, p0), P(t0, p1), P(t1, p1), P(t1, p0)], n, c);
+    }
+  }
+}
+function flatQuad(a, cx, y, cz, w, d, c, unlit) {
+  quad(a, [[cx - w / 2, y, cz + d / 2], [cx + w / 2, y, cz + d / 2],
+           [cx + w / 2, y, cz - d / 2], [cx - w / 2, y, cz - d / 2]],
+       unlit ? [0, 0, 0] : [0, 1, 0], c);
+}
+function blobShadow(a, cx, cz, w, d) {
+  flatQuad(a, cx + 0.14, 0.018, cz + 0.12, w, d, col('#557f45'));
+}
+function winGrid(a, cx, cy, cz, w, h, cols, rows, face, lit, seed) {
+  var litC = col('#ffe9a8'), darkC = col('#274b63');
+  for (var i = 0; i < cols; i++) for (var j = 0; j < rows; j++) {
+    var u = cols === 1 ? 0 : (i / (cols - 1) - 0.5) * w;
+    var v = rows === 1 ? 0 : (j / (rows - 1) - 0.5) * h;
+    var on = lit && ((i * 7 + j * 13 + seed) % (NIGHTF > 0.5 ? 5 : 3) !== 0);
+    var c = on ? litC : darkC, s = 0.075, t2 = 0.1;
+    if (face === 'S') quad(a, [[cx + u - s, cy + v - t2, cz], [cx + u + s, cy + v - t2, cz], [cx + u + s, cy + v + t2, cz], [cx + u - s, cy + v + t2, cz]], [0, 0, 0], c);
+    else if (face === 'N') quad(a, [[cx - u - s, cy + v - t2, cz], [cx - u + s, cy + v - t2, cz], [cx - u + s, cy + v + t2, cz], [cx - u - s, cy + v + t2, cz]], [0, 0, 0], c);
+    else if (face === 'E') quad(a, [[cx, cy + v - t2, cz - u - s], [cx, cy + v - t2, cz - u + s], [cx, cy + v + t2, cz - u + s], [cx, cy + v + t2, cz - u - s]], [0, 0, 0], c);
+    else quad(a, [[cx, cy + v - t2, cz + u - s], [cx, cy + v - t2, cz + u + s], [cx, cy + v + t2, cz + u + s], [cx, cy + v + t2, cz + u - s]], [0, 0, 0], c);
+  }
+}
+function gtree(a, cx, cz, s, seed) {
+  gcyl(a, cx, 0.22 * s, cz, 0.05 * s, 0.44 * s, col('#6d4c2f'), 6);
+  var tc = TREE_COLS[SEASON];
+  gsphere(a, cx, 0.72 * s, cz, 0.34 * s, col(tc[seed % 2]), 0.92);
+  gsphere(a, cx + 0.18 * s, 0.55 * s, cz + 0.1 * s, 0.22 * s, col(tc[2]), 0.9);
+}
+/* A person ~0.35 tiles tall (a third of a one-storey house): separate
+   head, torso, swinging arms and stepping legs, varied skin/hair/shirt/
+   pants. outfit: {skin, hair, shirt|col, pants, hijab, peci, suit, cap} */
+function drawPerson(a, x, z, ry, now, phase, walking, o) {
+  var sw = walking ? Math.sin(now / 115 + phase) : 0;
+  var bob = walking ? Math.abs(Math.sin(now / 115 + phase)) * 0.012 : 0;
+  blobShadow(a, x, z, 0.15, 0.15);
+  var pants = col(o.pants || '#3c4652'), shirt = col(o.shirt || o.col || '#3a6ea5');
+  var skin = col(o.skin || '#e8b48c');
+  [-1, 1].forEach(function (s) {
+    var swing = sw * s * 0.6;
+    var r = rotPt(ry, swing, 0, s * 0.023, -0.065, 0);
+    gbox(a, x + r[0], 0.13 + bob + r[1], z + r[2], 0.036, 0.13, 0.04, pants, ry, swing, 0);
+    var aswing = -sw * s * 0.5;
+    var ar = rotPt(ry, aswing, 0, s * 0.064, -0.055, 0);
+    gbox(a, x + ar[0], 0.245 + bob + ar[1], z + ar[2], 0.028, 0.115, 0.03, shirt, ry, aswing, 0);
+  });
+  gbox(a, x, 0.19 + bob, z, 0.095, 0.125, 0.055, shirt, ry, 0, 0);
+  if (o.suit) {  /* white shirt front + red tie */
+    var fr = rotPt(ry, 0, 0, 0, 0, 0.03);
+    gbox(a, x + fr[0], 0.2 + bob, z + fr[2], 0.04, 0.1, 0.012, col('#ffffff'), ry, 0, 0);
+    gbox(a, x + fr[0] * 1.25, 0.195 + bob, z + fr[2] * 1.25, 0.014, 0.09, 0.012, col('#c22e24'), ry, 0, 0);
+  }
+  gsphere(a, x, 0.3 + bob, z, 0.046, skin, 1);
+  if (o.hijab) {
+    gsphere(a, x, 0.305 + bob, z, 0.054, col(o.hair || '#7a5ba6'), 1.12);
+    gsphere(a, x + Math.sin(ry) * 0.028, 0.298 + bob, z + Math.cos(ry) * 0.028, 0.04, skin, 1);
+  } else if (o.peci) {
+    gcyl(a, x, 0.345 + bob, z, 0.048, 0.045, col('#17181c'), 10);
+  } else if (o.helmet) {
+    gsphere(a, x, 0.322 + bob, z, 0.054, col('#ffd94d'), 0.62);
+    gcyl(a, x, 0.318 + bob, z, 0.062, 0.014, col('#f2c230'), 10);
+  } else if (o.cap) {
+    gsphere(a, x, 0.318 + bob, z, 0.05, col('#23262b'), 0.62);
+    var br = rotPt(ry, 0, 0, 0, 0, 0.05);
+    gbox(a, x + br[0], 0.325 + bob, z + br[2], 0.07, 0.012, 0.045, col('#23262b'), ry, 0, 0);
+  } else {
+    gsphere(a, x, 0.316 + bob, z, 0.048, col(o.hair || '#33302c'), 0.62);
+  }
+}
+var BHEIGHT = { road: 0.1, house: 1.05, apart: 2.5, warung: 0.95, office: 3.1, park: 0.9,
+                power: 1.9, solar: 0.7, water: 1.9, school: 1.35, hospital: 1.8,
+                police: 1.2, fire: 1.55, clinic: 0.95, university: 2.3, istana: 2.1 };
+function buildBuilding3D(a, cell, gx, gy) {
+  var cx = gx + 0.5, cz = gy + 0.5, lit = !!cell.on, seed = (gx * 31 + gy * 17) % 11;
+  var h = tileHash(gx, gy);
+  blobShadow(a, cx, cz, 0.92, 0.92);
+  switch (cell.t) {
+    case 'house': {
+      var walls = ['#f2e3c8', '#f6d9c0', '#e8efdc', '#f3e0e6'][(h * 4) | 0];
+      var roof = ['#b9502f', '#a03d2d', '#7a5a3a', '#4a6e8a'][(h * 7) % 4 | 0];
+      gbox(a, cx, 0.31, cz, 0.72, 0.62, 0.68, col(walls));
+      gable(a, cx, 0.62, cz, 0.86, 0.42, 0.82, col(roof), col(walls), 'x');
+      gbox(a, cx + 0.22, 0.92, cz - 0.12, 0.13, 0.34, 0.13, col('#9a5a44'));
+      gbox(a, cx - 0.12, 0.24, cz + 0.345, 0.17, 0.48, 0.02, col('#7a4a21'));
+      winGrid(a, cx + 0.18, 0.4, cz + 0.345, 0.2, 0.2, 1, 1, 'S', lit, seed);
+      winGrid(a, cx + 0.365, 0.4, cz, 0.34, 0.2, 2, 1, 'E', lit, seed + 2);
+      gsphere(a, cx - 0.34, 0.14, cz + 0.36, 0.15, col('#3f9142'), 0.75);
+      gsphere(a, cx + 0.36, 0.12, cz + 0.34, 0.12, col('#55b45c'), 0.75);
+      break;
+    }
+    case 'apart': {
+      gbox(a, cx, 1.05, cz, 0.78, 2.1, 0.72, col('#c9d6e2'));
+      gbox(a, cx, 2.14, cz, 0.86, 0.09, 0.8, col('#8fa9bd'));
+      for (var f = 0; f < 4; f++) {
+        gbox(a, cx, 0.42 + f * 0.5, cz + 0.42, 0.7, 0.05, 0.14, col('#a9bfd2'));
+        gbox(a, cx, 0.56 + f * 0.5, cz + 0.485, 0.7, 0.16, 0.02, col('#6e8aa0'));
+      }
+      winGrid(a, cx, 1.1, cz + 0.365, 0.52, 1.7, 3, 4, 'S', lit, seed);
+      winGrid(a, cx + 0.395, 1.1, cz, 0.44, 1.7, 3, 4, 'E', lit, seed + 3);
+      gcyl(a, cx - 0.2, 2.34, cz - 0.14, 0.15, 0.3, col('#7fb8d8'), 10);
+      gbox(a, cx + 0.22, 2.3, cz + 0.16, 0.24, 0.2, 0.24, col('#9aa7b1'));
+      break;
+    }
+    case 'warung': {
+      gbox(a, cx, 0.34, cz - 0.04, 0.8, 0.68, 0.62, col('#f6ead2'));
+      gbox(a, cx, 0.74, cz - 0.04, 0.88, 0.1, 0.72, col('#c65b39'));
+      for (var i = 0; i < 6; i++)
+        gbox(a, cx - 0.36 + i * 0.145, 0.56, cz + 0.42, 0.145, 0.035, 0.34,
+             col(i % 2 ? '#ffffff' : '#d94f3d'), 0, 0.5, 0);
+      gbox(a, cx, 0.86, cz + 0.3, 0.62, 0.2, 0.04, col('#b57708'));
+      gbox(a, cx, 0.32, cz + 0.275, 0.6, 0.44, 0.02, col('#9fd4e8'));
+      gbox(a, cx - 0.18, 0.2, cz + 0.3, 0.14, 0.18, 0.05, col('#e8873a'));
+      gbox(a, cx + 0.05, 0.18, cz + 0.3, 0.12, 0.14, 0.05, col('#3f9e4d'));
+      gbox(a, cx + 0.24, 0.22, cz + 0.3, 0.1, 0.22, 0.05, col('#e14b4b'));
+      winGrid(a, cx + 0.405, 0.42, cz - 0.04, 0.3, 0.24, 2, 1, 'E', lit, seed);
+      break;
+    }
+    case 'office': {
+      gbox(a, cx, 1.25, cz, 0.74, 2.5, 0.7, col('#3a6ea5'));
+      gbox(a, cx, 2.62, cz, 0.56, 0.26, 0.54, col('#2c557f'));
+      gbox(a, cx, 2.86, cz, 0.38, 0.24, 0.38, col('#3a6ea5'));
+      gbox(a, cx, 3.02, cz, 0.44, 0.07, 0.44, col('#ffd94d'));
+      winGrid(a, cx, 1.3, cz + 0.355, 0.54, 2.1, 4, 6, 'S', lit, seed);
+      winGrid(a, cx + 0.375, 1.3, cz, 0.48, 2.1, 3, 6, 'E', lit, seed + 4);
+      gbox(a, cx, 0.5, cz + 0.44, 0.5, 0.05, 0.2, col('#22303c'));
+      gbox(a, cx, 0.26, cz + 0.36, 0.3, 0.52, 0.02, col('#bfe0ef'));
+      break;
+    }
+    case 'park': {
+      flatQuad(a, cx, 0.03, cz, 0.96, 0.2, col('#e3cf9e'));
+      flatQuad(a, cx, 0.032, cz, 0.2, 0.96, col('#e8d8ac'));
+      gtree(a, cx - 0.3, cz - 0.3, 1.15, seed);
+      gtree(a, cx + 0.32, cz - 0.26, 0.9, seed + 1);
+      gtree(a, cx + 0.28, cz + 0.32, 1.0, seed + 2);
+      gbox(a, cx - 0.28, 0.12, cz + 0.3, 0.34, 0.05, 0.13, col('#8a5a33'));
+      gbox(a, cx - 0.28, 0.24, cz + 0.36, 0.34, 0.16, 0.03, col('#a06a3d'));
+      gcyl(a, cx + 0.05, 0.32, cz - 0.38, 0.025, 0.64, col('#3c4652'), 6);
+      gsphere(a, cx + 0.05, 0.7, cz - 0.38, 0.075, col('#fff3b0'), 1, true);
+      /* air mancur di tengah taman (semburan air di pass dinamis) */
+      gcyl(a, cx, 0.09, cz, 0.24, 0.18, col('#b9c2c9'), 12);
+      gcyl(a, cx, 0.19, cz, 0.2, 0.03, col('#7fc4de'), 12);
+      gcyl(a, cx, 0.3, cz, 0.045, 0.26, col('#9aa7b1'), 8);
+      gcyl(a, cx, 0.45, cz, 0.11, 0.04, col('#b9c2c9'), 10);
+      ['#ff9ecb', '#ffd94d', '#ffffff', '#ff7eb0'].forEach(function (fc, i) {
+        gsphere(a, cx - 0.38 + (i % 2) * 0.76, 0.07, cz - 0.05 + ((i / 2) | 0) * 0.12, 0.05, col(fc), 0.7);
+      });
+      break;
+    }
+    case 'power': {
+      gbox(a, cx - 0.05, 0.42, cz + 0.08, 0.78, 0.84, 0.6, col('#b8bec6'));
+      gbox(a, cx - 0.05, 0.88, cz + 0.08, 0.84, 0.08, 0.66, col('#7d8791'));
+      gcyl(a, cx - 0.28, 1.35, cz - 0.22, 0.11, 1.5, col('#c96a4a'), 10);
+      gcyl(a, cx + 0.08, 1.12, cz - 0.24, 0.09, 1.05, col('#b85c3e'), 10);
+      gcyl(a, cx - 0.28, 2.12, cz - 0.22, 0.125, 0.07, col('#5a4636'), 10);
+      gcyl(a, cx + 0.3, 0.34, cz + 0.24, 0.17, 0.68, col('#8fa3b0'), 10);
+      for (var i2 = 0; i2 < 6; i2++)
+        gbox(a, cx - 0.4 + i2 * 0.14, 0.07, cz + 0.39, 0.14, 0.14, 0.02, col(i2 % 2 ? '#2b2f36' : '#f2b134'));
+      winGrid(a, cx - 0.05, 0.5, cz + 0.385, 0.5, 0.3, 3, 2, 'S', lit, seed);
+      gbox(a, cx + 0.34, 0.62, cz + 0.39, 0.05, 0.3, 0.02, col('#ffd94d'), 0, 0, 0.35);
+      gbox(a, cx + 0.3, 0.4, cz + 0.39, 0.05, 0.26, 0.02, col('#ffd94d'), 0, 0, -0.3);
+      break;
+    }
+    case 'solar': {
+      [-0.22, 0.22].forEach(function (ox) {
+        gbox(a, cx + ox - 0.14, 0.16, cz + 0.18, 0.05, 0.32, 0.05, col('#6e7a84'));
+        gbox(a, cx + ox + 0.14, 0.16, cz + 0.18, 0.05, 0.32, 0.05, col('#6e7a84'));
+        gbox(a, cx + ox - 0.14, 0.3, cz - 0.18, 0.05, 0.6, 0.05, col('#6e7a84'));
+        gbox(a, cx + ox + 0.14, 0.3, cz - 0.18, 0.05, 0.6, 0.05, col('#6e7a84'));
+        gbox(a, cx + ox, 0.52, cz, 0.42, 0.04, 0.62, col('#1d4e79'), 0, -0.62, 0);
+        for (var gx2 = -1; gx2 <= 1; gx2++)
+          gbox(a, cx + ox + gx2 * 0.13, 0.545, cz, 0.015, 0.045, 0.6, col('#7fb8d8'), 0, -0.62, 0);
+      });
+      break;
+    }
+    case 'water': {
+      [[-0.3, -0.3], [0.3, -0.3], [-0.3, 0.3], [0.3, 0.3]].forEach(function (o) {
+        gbox(a, cx + o[0] * 0.82, 0.5, cz + o[1] * 0.82, 0.06, 1.05, 0.06, col('#4a6e7a'),
+             0, o[1] > 0 ? 0.18 : -0.18, o[0] > 0 ? -0.18 : 0.18);
+      });
+      gbox(a, cx, 0.42, cz + 0.3, 0.62, 0.04, 0.04, col('#4a6e7a'), 0, 0, 0.5);
+      gbox(a, cx, 0.42, cz + 0.3, 0.62, 0.04, 0.04, col('#4a6e7a'), 0, 0, -0.5);
+      gcyl(a, cx, 1.28, cz, 0.42, 0.62, col('#7fc4de'), 14);
+      gcyl(a, cx, 1.08, cz, 0.435, 0.07, col('#4a90b8'), 14);
+      gcyl(a, cx, 1.5, cz, 0.435, 0.07, col('#4a90b8'), 14);
+      gcone(a, cx, 1.59, cz, 0.48, 0.3, col('#b9502f'), 14);
+      gcyl(a, cx, 0.5, cz, 0.05, 1.0, col('#6e8aa0'), 8);
+      break;
+    }
+    case 'school': {
+      gbox(a, cx, 0.4, cz, 0.86, 0.8, 0.64, col('#f3e2b8'));
+      gable(a, cx, 0.8, cz, 0.98, 0.4, 0.76, col('#c65b39'), col('#f3e2b8'), 'x');
+      gbox(a, cx, 0.72, cz + 0.325, 0.5, 0.13, 0.02, col('#2c557f'));
+      gcyl(a, cx, 0.98, cz + 0.3, 0.11, 0.04, col('#ffffff'), 14, 0, Math.PI / 2, 0);
+      gbox(a, cx, 1.0, cz + 0.33, 0.018, 0.09, 0.01, col('#22303c'));
+      gbox(a, cx + 0.035, 0.98, cz + 0.33, 0.07, 0.018, 0.01, col('#22303c'));
+      gbox(a, cx, 0.26, cz + 0.325, 0.2, 0.52, 0.02, col('#7a4a21'));
+      winGrid(a, cx - 0.28, 0.48, cz + 0.325, 0.16, 0.24, 1, 1, 'S', lit, seed);
+      winGrid(a, cx + 0.28, 0.48, cz + 0.325, 0.16, 0.24, 1, 1, 'S', lit, seed + 1);
+      winGrid(a, cx + 0.435, 0.48, cz, 0.36, 0.24, 2, 1, 'E', lit, seed + 2);
+      gcyl(a, cx - 0.38, 0.65, cz + 0.38, 0.02, 1.3, col('#8a939c'), 6);
+      break;
+    }
+    case 'hospital': {
+      gbox(a, cx, 0.65, cz, 0.8, 1.3, 0.68, col('#f4f7f9'));
+      gbox(a, cx, 1.34, cz, 0.86, 0.08, 0.74, col('#c9d6e2'));
+      gbox(a, cx, 1.62, cz, 0.34, 0.42, 0.1, col('#ffffff'));
+      gbox(a, cx, 1.62, cz + 0.06, 0.09, 0.3, 0.02, col('#d93a3a'));
+      gbox(a, cx, 1.62, cz + 0.06, 0.26, 0.09, 0.02, col('#d93a3a'));
+      gbox(a, cx - 0.24, 1.02, cz + 0.345, 0.07, 0.24, 0.02, col('#d93a3a'));
+      gbox(a, cx - 0.24, 1.02, cz + 0.345, 0.2, 0.07, 0.02, col('#d93a3a'));
+      winGrid(a, cx + 0.14, 0.85, cz + 0.345, 0.4, 0.7, 3, 2, 'S', lit, seed);
+      winGrid(a, cx + 0.405, 0.85, cz, 0.42, 0.7, 3, 2, 'E', lit, seed + 2);
+      gbox(a, cx, 0.52, cz + 0.46, 0.52, 0.05, 0.26, col('#d93a3a'));
+      gbox(a, cx - 0.22, 0.25, cz + 0.56, 0.04, 0.5, 0.04, col('#8a939c'));
+      gbox(a, cx + 0.22, 0.25, cz + 0.56, 0.04, 0.5, 0.04, col('#8a939c'));
+      gbox(a, cx, 0.26, cz + 0.345, 0.3, 0.52, 0.02, col('#9fd4e8'));
+      gcyl(a, cx - 0.4, 0.6, cz + 0.42, 0.018, 1.2, col('#8a939c'), 6);
+      break;
+    }
+    case 'police': {
+      /* blue-white station, POLISI sign board, roof rotator base
+         (blinking domes are drawn in the dynamic pass) */
+      gbox(a, cx, 0.36, cz, 0.82, 0.72, 0.66, col('#dfe9f5'));
+      gbox(a, cx, 0.76, cz, 0.9, 0.09, 0.74, col('#1d4e9e'));
+      gbox(a, cx, 0.62, cz + 0.34, 0.66, 0.17, 0.03, col('#1d4e9e'));
+      gbox(a, cx, 0.62, cz + 0.36, 0.5, 0.05, 0.01, col('#ffffff'));
+      gbox(a, cx, 0.1, cz + 0.34, 0.82, 0.2, 0.02, col('#2c6fd9'));
+      gbox(a, cx, 0.24, cz + 0.335, 0.2, 0.48, 0.02, col('#22303c'));
+      winGrid(a, cx - 0.27, 0.42, cz + 0.335, 0.16, 0.2, 1, 1, 'S', lit, seed);
+      winGrid(a, cx + 0.27, 0.42, cz + 0.335, 0.16, 0.2, 1, 1, 'S', lit, seed + 1);
+      winGrid(a, cx + 0.415, 0.42, cz, 0.36, 0.2, 2, 1, 'E', lit, seed + 2);
+      gcyl(a, cx, 0.85, cz + 0.18, 0.09, 0.09, col('#22303c'), 10);
+      gcyl(a, cx - 0.38, 0.6, cz + 0.38, 0.018, 1.2, col('#8a939c'), 6);
+      gcyl(a, cx + 0.38, 0.55, cz + 0.38, 0.018, 1.1, col('#8a939c'), 6);
+      break;
+    }
+    case 'fire': {
+      /* DAMKAR: big red garage door with slats, hose tower, sign board */
+      gbox(a, cx - 0.06, 0.39, cz, 0.76, 0.78, 0.68, col('#f6ead2'));
+      gbox(a, cx - 0.06, 0.82, cz, 0.84, 0.09, 0.76, col('#b02a20'));
+      gbox(a, cx - 0.06, 0.68, cz + 0.35, 0.62, 0.16, 0.03, col('#d93a3a'));
+      gbox(a, cx - 0.06, 0.68, cz + 0.37, 0.46, 0.05, 0.01, col('#ffffff'));
+      gbox(a, cx - 0.14, 0.28, cz + 0.345, 0.46, 0.56, 0.02, col('#c22e24'));
+      for (var s2 = 0; s2 < 4; s2++)
+        gbox(a, cx - 0.14, 0.1 + s2 * 0.13, cz + 0.36, 0.46, 0.025, 0.01, col('#8c1f18'));
+      winGrid(a, cx - 0.14, 0.47, cz + 0.36, 0.34, 0.08, 3, 1, 'S', lit, seed);
+      gbox(a, cx + 0.24, 0.22, cz + 0.345, 0.14, 0.44, 0.02, col('#7a4a21'));
+      /* hose-drying tower at the back corner */
+      gbox(a, cx + 0.34, 0.7, cz - 0.24, 0.2, 1.4, 0.2, col('#e8dcc4'));
+      gcone(a, cx + 0.34, 1.4, cz - 0.24, 0.19, 0.24, col('#b02a20'), 4);
+      winGrid(a, cx + 0.34, 1.05, cz - 0.135, 0.08, 0.3, 1, 2, 'S', lit, seed + 1);
+      gcyl(a, cx - 0.42, 0.55, cz + 0.4, 0.018, 1.1, col('#8a939c'), 6);
+      break;
+    }
+    case 'clinic': {
+      /* small neighbourhood clinic: green cross, KLINIK board, awning */
+      gbox(a, cx, 0.3, cz, 0.7, 0.6, 0.6, col('#f4f7f9'));
+      gable(a, cx, 0.6, cz, 0.82, 0.3, 0.72, col('#2e8b6e'), col('#f4f7f9'), 'x');
+      gbox(a, cx, 0.52, cz + 0.31, 0.52, 0.14, 0.03, col('#1d8a4e'));
+      gbox(a, cx, 0.52, cz + 0.33, 0.38, 0.045, 0.01, col('#ffffff'));
+      gbox(a, cx - 0.22, 0.3, cz + 0.305, 0.06, 0.2, 0.02, col('#1d8a4e'));
+      gbox(a, cx - 0.22, 0.3, cz + 0.305, 0.17, 0.06, 0.02, col('#1d8a4e'));
+      for (var i3 = 0; i3 < 5; i3++)
+        gbox(a, cx - 0.26 + i3 * 0.13, 0.42, cz + 0.4, 0.13, 0.03, 0.26,
+             col(i3 % 2 ? '#ffffff' : '#2e8b6e'), 0, 0.45, 0);
+      gbox(a, cx + 0.12, 0.21, cz + 0.305, 0.18, 0.42, 0.02, col('#9fd4e8'));
+      winGrid(a, cx + 0.365, 0.36, cz, 0.3, 0.2, 2, 1, 'E', lit, seed);
+      gcyl(a, cx + 0.4, 0.5, cz + 0.4, 0.016, 1.0, col('#8a939c'), 6);
+      break;
+    }
+    case 'university': {
+      /* grand campus hall: colonnade, pediment, clock tower with dome */
+      gbox(a, cx, 0.55, cz - 0.06, 0.9, 1.1, 0.62, col('#e8d9b0'));
+      gbox(a, cx, 1.14, cz - 0.06, 0.96, 0.09, 0.68, col('#8a6d3b'));
+      gable(a, cx, 1.18, cz + 0.14, 0.8, 0.24, 0.3, col('#7a4a21'), col('#e8d9b0'), 'x');
+      for (var cix = 0; cix < 4; cix++)
+        gcyl(a, cx - 0.33 + cix * 0.22, 0.5, cz + 0.3, 0.045, 1.0, col('#ffffff'), 8);
+      gbox(a, cx, 0.04, cz + 0.36, 0.8, 0.08, 0.24, col('#cbb98a'));
+      gbox(a, cx, 0.24, cz + 0.26, 0.24, 0.48, 0.02, col('#5a3d1e'));
+      gbox(a, cx, 0.98, cz + 0.26, 0.56, 0.13, 0.02, col('#1d3557'));
+      gbox(a, cx, 0.98, cz + 0.275, 0.42, 0.04, 0.01, col('#ffd94d'));
+      winGrid(a, cx - 0.3, 0.62, cz + 0.255, 0.14, 0.4, 1, 2, 'S', lit, seed);
+      winGrid(a, cx + 0.3, 0.62, cz + 0.255, 0.14, 0.4, 1, 2, 'S', lit, seed + 1);
+      /* clock tower */
+      gbox(a, cx, 1.45, cz - 0.18, 0.3, 0.75, 0.3, col('#e8d9b0'));
+      gcyl(a, cx, 1.62, cz - 0.02, 0.1, 0.04, col('#ffffff'), 14, 0, Math.PI / 2, 0);
+      gbox(a, cx, 1.64, cz + 0.005, 0.016, 0.08, 0.01, col('#22303c'));
+      gbox(a, cx + 0.03, 1.62, cz + 0.005, 0.06, 0.016, 0.01, col('#22303c'));
+      gsphere(a, cx, 1.86, cz - 0.18, 0.21, col('#2e8b6e'), 0.85);
+      gcone(a, cx, 2.0, cz - 0.18, 0.05, 0.22, col('#ffd94d'), 8);
+      gcyl(a, cx - 0.4, 0.55, cz + 0.4, 0.018, 1.1, col('#8a939c'), 6);
+      break;
+    }
+    case 'istana': {
+      /* Istana Presiden: white colonnade, red roof wings, central dome,
+         courtyard with fountain, tall flag pole (flag waves dynamically) */
+      gbox(a, cx, 0.42, cz - 0.1, 0.94, 0.84, 0.56, col('#f7f3e8'));
+      gable(a, cx, 0.84, cz - 0.1, 1.0, 0.34, 0.66, col('#a03d2d'), col('#f7f3e8'), 'x');
+      for (var pix = 0; pix < 6; pix++)
+        gcyl(a, cx - 0.4 + pix * 0.16, 0.42, cz + 0.24, 0.04, 0.84, col('#ffffff'), 8);
+      gbox(a, cx, 0.88, cz + 0.24, 0.94, 0.09, 0.14, col('#e8e0cc'));
+      gbox(a, cx, 0.3, cz + 0.19, 0.26, 0.6, 0.02, col('#5a3d1e'));
+      winGrid(a, cx - 0.32, 0.5, cz + 0.185, 0.2, 0.34, 2, 1, 'S', lit, seed);
+      winGrid(a, cx + 0.32, 0.5, cz + 0.185, 0.2, 0.34, 2, 1, 'S', lit, seed + 1);
+      /* central dome on drum */
+      gcyl(a, cx, 1.22, cz - 0.1, 0.24, 0.22, col('#f7f3e8'), 12);
+      gsphere(a, cx, 1.36, cz - 0.1, 0.27, col('#c9a227'), 0.9);
+      gcone(a, cx, 1.58, cz - 0.1, 0.05, 0.26, col('#ffd94d'), 8);
+      /* courtyard + fountain */
+      flatQuad(a, cx, 0.03, cz + 0.4, 0.92, 0.3, col('#e3cf9e'));
+      gcyl(a, cx, 0.07, cz + 0.42, 0.14, 0.14, col('#b9c2c9'), 12);
+      gcyl(a, cx, 0.15, cz + 0.42, 0.11, 0.03, col('#7fc4de'), 12);
+      gsphere(a, cx - 0.4, 0.13, cz + 0.4, 0.13, col('#2e8b47'), 0.8);
+      gsphere(a, cx + 0.4, 0.13, cz + 0.4, 0.13, col('#35934c'), 0.8);
+      gcyl(a, cx + 0.42, 0.85, cz + 0.42, 0.02, 1.7, col('#d8dee4'), 6);
+      break;
+    }
+  }
+  if (cell.broken) { /* cracked look: dark scorch cap */
+    gbox(a, cx, (BHEIGHT[cell.t] || 1) * 0.55, cz, 0.5, 0.1, 0.5, col('#3a3a3a'), 0.4, 0, 0.12);
+  }
+}
+var GRASS3 = ['#7cc464', '#84cc6c', '#79c05e', '#8bd374'];
+var PARK3 = ['#4f9c40', '#55a546', '#4a9440'];
+/* ---- lingkungan hidup: siklus siang-malam halus (visual saja) ----
+   envClock maju hanya saat tidak pause; siklus penuh 150 detik:
+   siang -> senja -> malam (lampu+jendela menyala, bintang) -> fajar.
+   Malam tidak terlalu gelap supaya tetap enak membangun. */
+var envClock = 30000, NIGHTF = 0, SEASON = 0;
+var TREE_COLS = [  /* semi, panas, gugur, salju */
+  ['#3fae5a', '#57c46e', '#2e9e4f'], ['#2e8b47', '#35934c', '#3fa657'],
+  ['#d97c2b', '#e8a13a', '#c2502e'], ['#cfe0dc', '#b9d2cc', '#e6f0ee']
+];
+var GRASS_SEASON = [
+  ['#7cc464', '#84cc6c', '#79c05e', '#8bd374'], ['#74b856', '#7cc060', '#6fb050', '#83c668'],
+  ['#a8a860', '#b5b06a', '#9c9c54', '#bcb878'], ['#eef4f6', '#e6eef2', '#f4f8fa', '#e0eaee']
+];
+function envPhase() {
+  var t = (envClock % 150000) / 150000;
+  var night = 0;
+  if (t > 0.55 && t <= 0.68) night = (t - 0.55) / 0.13;
+  else if (t > 0.68 && t <= 0.92) night = 1;
+  else if (t > 0.92) night = 1 - (t - 0.92) / 0.08;
+  night = night * night * (3 - 2 * night);
+  NIGHTF = night;
+  var dusk = Math.max(0, 1 - Math.abs(night - 0.5) * 2.4);
+  function mix3(day, duskC, nightC) {
+    return [0, 1, 2].map(function (i) {
+      var base = day[i] + (nightC[i] - day[i]) * night;
+      return base + (duskC[i] - base) * dusk * 0.55;
+    });
+  }
+  return {
+    t: t, night: night,
+    tint: mix3([1, 1, 1], [1.06, 0.8, 0.62], [0.46, 0.54, 0.78]),
+    fog: mix3([0.66, 0.83, 0.92], [0.92, 0.62, 0.45], [0.12, 0.17, 0.32]),
+    skyTop: mix3([0.36, 0.62, 0.85], [0.45, 0.42, 0.68], [0.05, 0.09, 0.22]),
+    skyBot: mix3([0.66, 0.83, 0.92], [0.98, 0.62, 0.38], [0.14, 0.2, 0.38])
+  };
+}
+function lightGreen(ew) {  /* ew=true: arah timur-barat; false: utara-selatan */
+  var t = envClock % 12000;
+  return ew ? (t >= 6000 && t < 11000) : (t < 5000);
+}
+function lightYellow(ew) {
+  var t = envClock % 12000;
+  return ew ? (t >= 11000) : (t >= 5000 && t < 6000);
+}
+function rgbCss(c) {
+  return 'rgb(' + c.map(function (v) { return Math.round(Math.max(0, Math.min(1, v)) * 255); }).join(',') + ')';
+}
+function buildStatic(grid) {
+  var a = [];
+  /* sea + island slab */
+  flatQuad(a, 10, -0.55, 10, 190, 190, col('#3f8fc2'));
+  gbox(a, 10, -0.32, 10, 23.4, 0.64, 23.4, col('#e3cf9e'));
+  flatQuad(a, 10, 0.004, 10, 22.8, 22.8, col(GRASS_SEASON[SEASON][1]));
+  /* bukit & gunung kecil di latar luar grid, di atas laut jauh */
+  [[-7, -6, 5.5, 3.4], [27, -8, 7, 4.4], [-9, 24, 6, 3.8], [28, 26, 5, 3],
+   [10, -13, 8, 5], [-14, 10, 6.5, 4]].forEach(function (m, mi) {
+    gcone(a, m[0], -0.6, m[1], m[2], m[3], col(mi % 2 ? '#5d8a68' : '#4e7d5c'), 7);
+    gcone(a, m[0], -0.6 + m[3] * 0.72, m[1], m[2] * 0.3, m[3] * 0.3, col('#f4f8fa'), 7);
+  });
+  /* pepohonan di tepi pulau mengelilingi kota */
+  for (var pi = 0; pi < 44; pi++) {
+    var pa = pi / 44 * Math.PI * 2, pr2 = 11.1 + tileHash(pi, 77) * 0.5;
+    var px = 10 + Math.cos(pa) * pr2, pz = 10 + Math.sin(pa) * pr2;
+    if (tileHash(pi, 31) < 0.75) gtree(a, px, pz, 0.8 + tileHash(pi, 55) * 0.5, pi);
+  }
+  function cellG(x, y) {
+    return (x < 0 || y < 0 || x >= GRID || y >= GRID) ? null : grid[y * GRID + x];
+  }
+  for (var gy = 0; gy < GRID; gy++) for (var gx = 0; gx < GRID; gx++) {
+    var cell = grid[gy * GRID + gx], cx = gx + 0.5, cz = gy + 0.5, hh = tileHash(gx, gy);
+    if (cell && cell.t === 'road') {
+      flatQuad(a, cx, 0.02, cz, 0.98, 0.98, col('#454c58'));
+      var dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]], linked = 0;
+      dirs.forEach(function (d) {
+        var nb = cellG(gx + d[0], gy + d[1]);
+        if (nb && nb.t === 'road') {
+          linked++;
+          flatQuad(a, cx + d[0] * 0.32, 0.032, cz + d[1] * 0.32,
+                   d[0] ? 0.3 : 0.07, d[1] ? 0.3 : 0.07, col('#ffecaa'), true);
+        } else {
+          flatQuad(a, cx + d[0] * 0.44, 0.026, cz + d[1] * 0.44,
+                   d[0] ? 0.1 : 0.98, d[1] ? 0.1 : 0.98, col('#b9c2c9'));
+        }
+      });
+      if (!linked) flatQuad(a, cx, 0.032, cz, 0.3, 0.07, col('#ffecaa'), true);
+      /* lampu lalu lintas di persimpangan 3-4 arah */
+      var nbCount = dirs.filter(function (d) { var n2 = cellG(gx + d[0], gy + d[1]); return n2 && n2.t === 'road'; }).length;
+      if (nbCount >= 3) {
+        gcyl(a, cx + 0.42, 0.55, cz + 0.42, 0.03, 1.1, col('#3c4652'), 6);
+        gbox(a, cx + 0.42, 1.24, cz + 0.42, 0.13, 0.42, 0.13, col('#23262b'));
+        gbox(a, cx + 0.42, 1.24, cz + 0.42, 0.42, 0.13, 0.13, col('#23262b'));
+      }
+      /* lampu jalan di sudut petak tertentu (menyala hangat malam hari) */
+      if ((gx * 7 + gy * 13) % 3 === 0) {
+        var lx = cx + (gx % 2 ? 0.42 : -0.42), lz = cz + (gy % 2 ? 0.42 : -0.42);
+        gcyl(a, lx, 0.42, lz, 0.025, 0.84, col('#3c4652'), 6);
+        gsphere(a, lx, 0.9, lz, 0.075, col(NIGHTF > 0.5 ? '#ffe9a8' : '#e8e2cc'), 1, true);
+      }
+    } else if (cell && cell.t === 'park') {
+      flatQuad(a, cx, 0.015, cz, 0.98, 0.98, col(PARK3[(hh * 3) | 0]));
+    } else {
+      flatQuad(a, cx, 0.012, cz, 0.98, 0.98, col(GRASS_SEASON[SEASON][(hh * 4) | 0]));
+      if (!cell) {
+        /* alam petak kosong: pohon bervariasi/semak/bunga — hilang
+           otomatis begitu petak dibangun (buffer statis dibangun ulang) */
+        var ox = (tileHash(gx + 40, gy + 9) - 0.5) * 0.44, oz = (tileHash(gx + 3, gy + 51) - 0.5) * 0.44;
+        var sc = 0.65 + tileHash(gx + 71, gy + 13) * 0.55;
+        if (hh < 0.16) gtree(a, cx + ox, cz + oz, sc, gx + gy);
+        else if (hh < 0.24) {  /* pinus */
+          gcyl(a, cx + ox, 0.16 * sc, cz + oz, 0.045 * sc, 0.32 * sc, col('#6d4c2f'), 6);
+          gcone(a, cx + ox, 0.28 * sc, cz + oz, 0.3 * sc, 0.85 * sc, col(SEASON === 3 ? '#7fa89c' : SEASON === 2 ? '#b56a2e' : '#1f6e43'), 8);
+          gcone(a, cx + ox, 0.62 * sc, cz + oz, 0.21 * sc, 0.6 * sc, col('#27824f'), 8);
+        } else if (hh < 0.3) {  /* pohon berbunga */
+          gcyl(a, cx + ox, 0.2 * sc, cz + oz, 0.05 * sc, 0.4 * sc, col('#7a5a3a'), 6);
+          gsphere(a, cx + ox, 0.62 * sc, cz + oz, 0.3 * sc, col('#e88bb8'), 0.9);
+          gsphere(a, cx + ox + 0.16 * sc, 0.48 * sc, cz + oz + 0.08 * sc, 0.19 * sc, col('#f2a9c9'), 0.9);
+        } else if (hh < 0.38) {  /* semak */
+          gsphere(a, cx + ox, 0.13, cz + oz, 0.18, col(TREE_COLS[SEASON][0]), 0.72);
+          gsphere(a, cx + ox + 0.17, 0.1, cz + oz + 0.1, 0.13, col('#55b45c'), 0.72);
+        } else if (hh < 0.48) {  /* bunga + rumput */
+          ['#ffd94d', '#ff9ecb', '#ffffff'].forEach(function (fc, fi) {
+            gsphere(a, cx + ox + (fi - 1) * 0.16, 0.06, cz + oz + (fi % 2) * 0.13, 0.055, col(fc), 0.7);
+          });
+          gcone(a, cx - ox, 0.0, cz - oz, 0.09, 0.2, col('#4da34e'), 5);
+        }
+      }
+    }
+    if (cell && cell.t !== 'road') {
+      if (cell.construct) {
+        var stage = Math.min(1, (cell.buildT || 0) / cell.construct);
+        /* fondasi */
+        gbox(a, cx, 0.05, cz, 0.88, 0.1, 0.88, col('#b9c2c9'));
+        if (stage > 0.12) {
+          /* bangunan tumbuh bertahap (skala Y geometri) */
+          var tmp = [];
+          buildBuilding3D(tmp, cell, gx, gy);
+          var hf = 0.12 + stage * 0.88;
+          for (var vi = 0; vi < tmp.length; vi += 9) tmp[vi + 1] *= hf;
+          for (var vj = 0; vj < tmp.length; vj++) a.push(tmp[vj]);
+        }
+        /* perancah: tiang sudut + papan mendatar */
+        var sh = Math.max(0.35, (BHEIGHT[cell.t] || 1) * (0.25 + stage * 0.75));
+        [[-0.46, -0.46], [0.46, -0.46], [-0.46, 0.46], [0.46, 0.46]].forEach(function (o) {
+          gcyl(a, cx + o[0], sh / 2, cz + o[1], 0.022, sh, col('#8a939c'), 6);
+        });
+        for (var lvl = 1; lvl <= 3; lvl++) {
+          var ly = sh * lvl / 3;
+          gbox(a, cx, ly, cz - 0.46, 0.96, 0.035, 0.05, col('#c9a86a'));
+          gbox(a, cx, ly, cz + 0.46, 0.96, 0.035, 0.05, col('#c9a86a'));
+          gbox(a, cx - 0.46, ly, cz, 0.05, 0.035, 0.96, col('#c9a86a'));
+          gbox(a, cx + 0.46, ly, cz, 0.05, 0.035, 0.96, col('#c9a86a'));
+        }
+        /* tumpukan material */
+        gbox(a, cx + 0.34, 0.09, cz + 0.34, 0.24, 0.18, 0.2, col('#c98d64'));
+        gbox(a, cx - 0.36, 0.07, cz + 0.36, 0.2, 0.14, 0.18, col('#a9714b'));
+      } else {
+        buildBuilding3D(a, cell, gx, gy);
+      }
+      if (SEASON === 3 && cell.t !== 'park' && cell.t !== 'power' && cell.t !== 'solar' && cell.t !== 'water')
+        gbox(a, cx, (BHEIGHT[cell.t] || 1) - 0.04, cz, 0.66, 0.07, 0.56, col('#f6fafc'));
+    }
+  }
+  /* island edge trees */
+  for (var i = 0; i < 14; i++) {
+    var ang = i / 14 * Math.PI * 2;
+    gtree(a, 8 + Math.cos(ang) * 8.9, 8 + Math.sin(ang) * 8.9, 1.05, i);
+  }
+  return new Float32Array(a);
+}
+function buildDynamic(now) {
+  var a = [];
+  var grid = screen === 'play' && S ? S.grid : demoGrid;
+  /* selection frame */
+  if (screen === 'play' && selCell >= 0 && S && S.grid[selCell]) {
+    var sx = selCell % GRID + 0.5, sz = ((selCell / GRID) | 0) + 0.5;
+    [[0, -0.49, 1.02, 0.06], [0, 0.49, 1.02, 0.06], [-0.49, 0, 0.06, 1.02], [0.49, 0, 0.06, 1.02]].forEach(function (o) {
+      gbox(a, sx + o[0], 0.05, sz + o[1], o[2], 0.07, o[3], col('#ffd94d'));
+    });
+  }
+  /* school flags wave */
+  for (var i = 0; i < grid.length; i++) {
+    var c = grid[i]; if (!c) continue;
+    var gx = i % GRID, gy = (i / GRID) | 0;
+    if (c.t === 'school')
+      gbox(a, gx + 0.12 + 0.11, 1.22, gy + 0.88, 0.24, 0.15, 0.015, col('#d93a3a'),
+           Math.sin(now / 280 + gx) * 0.35, 0, 0);
+    if (c.t === 'university')
+      gbox(a, gx + 0.1 + 0.11, 1.0, gy + 0.9, 0.22, 0.13, 0.015, col('#1d3557'),
+           Math.sin(now / 280 + gx) * 0.35, 0, 0);
+    if (c.t === 'istana') {  /* Merah Putih berkibar */
+      var iw = Math.sin(now / 300 + gx) * 0.3;
+      gbox(a, gx + 0.92 + 0.16, 1.58, gy + 0.92, 0.32, 0.1, 0.015, col('#d93a3a'), iw, 0, 0);
+      gbox(a, gx + 0.92 + 0.16, 1.48, gy + 0.92, 0.32, 0.1, 0.015, col('#ffffff'), iw, 0, 0);
+    }
+    if (c.t === 'police')
+      gbox(a, gx + 0.88 + 0.1, 1.0, gy + 0.88, 0.2, 0.12, 0.015, col('#2c6fd9'),
+           Math.sin(now / 280 + gx) * 0.35, 0, 0);
+    if (c.t === 'fire')
+      gbox(a, gx + 0.08 + 0.1, 1.0, gy + 0.9, 0.2, 0.12, 0.015, col('#d93a3a'),
+           Math.sin(now / 280 + gx) * 0.35, 0, 0);
+    if (c.t === 'clinic')
+      gbox(a, gx + 0.9 + 0.09, 0.9, gy + 0.9, 0.18, 0.11, 0.015, col('#1d8a4e'),
+           Math.sin(now / 280 + gx) * 0.35, 0, 0);
+    if (c.t === 'hospital')
+      gbox(a, gx + 0.1 + 0.1, 1.1, gy + 0.92, 0.2, 0.12, 0.015, col('#ffffff'),
+           Math.sin(now / 280 + gx) * 0.35, 0, 0);
+    if (c.t === 'park') {  /* semburan air mancur */
+      for (var fj = 0; fj < 3; fj++) {
+        var fp = ((now / 700) + fj / 3 + gx * 0.17) % 1;
+        gsphere(a, gx + 0.5 + Math.sin(fp * 5 + fj) * 0.05, 0.5 + fp * 0.34 - fp * fp * 0.3,
+                gy + 0.5, 0.035 + fp * 0.03, col('#bfe6f5'), 1);
+      }
+    }
+    if (c.t === 'house' && c.on && (gx * 3 + gy * 7) % 4 === 0) {  /* asap cerobong */
+      for (var hp = 0; hp < 3; hp++) {
+        var hph = ((now / 3400) + hp / 3 + gx * 0.11) % 1;
+        gsphere(a, gx + 0.72 + hph * 0.35, 1.15 + hph * 0.9, gy + 0.38,
+                0.07 + hph * 0.13, shade('#e8edf0', 1 - hph * 0.15), 0.85);
+      }
+    }
+    if (c.t === 'road') {  /* lampu lalu lintas menyala bergantian */
+      var nb2 = 0;
+      [[1,0],[-1,0],[0,1],[0,-1]].forEach(function (d) {
+        var nx = gx + d[0], ny = gy + d[1];
+        if (nx >= 0 && ny >= 0 && nx < GRID && ny < GRID && grid[ny * GRID + nx] && grid[ny * GRID + nx].t === 'road') nb2++;
+      });
+      if (nb2 >= 3) {
+        [false, true].forEach(function (ew) {
+          var green = lightGreen(ew), yellow = lightYellow(ew);
+          var lx2 = gx + 0.92 + (ew ? 0.09 : 0), lz2 = gy + 0.92 + (ew ? 0 : 0.09);
+          gsphere(a, lx2, 1.38, lz2, 0.045, col(!green && !yellow ? '#ff3b30' : '#5a2320'), 1, true);
+          gsphere(a, lx2, 1.24, lz2, 0.045, col(yellow ? '#ffd94d' : '#5a4d20'), 1, true);
+          gsphere(a, lx2, 1.1, lz2, 0.045, col(green ? '#2ee66b' : '#1d4d2e'), 1, true);
+        });
+      }
+    }
+    if (c.t === 'road' && NIGHTF > 0.4 && (gx * 7 + gy * 13) % 3 === 0) {  /* glow lampu jalan */
+      gsphere(a, gx + 0.5 + (gx % 2 ? 0.42 : -0.42), 0.9,
+              gy + 0.5 + (gy % 2 ? 0.42 : -0.42), 0.16, col('#ffdf8a'), 1, true);
+    }
+    if (c.t === 'police') {  /* rotator berkedip merah/biru */
+      var blink = (now / 420 + i) % 2 < 1;
+      gsphere(a, gx + 0.445, 0.93, gy + 0.68, 0.055, col(blink ? '#ff3b30' : '#7a1f1a'), 0.85);
+      gsphere(a, gx + 0.555, 0.93, gy + 0.68, 0.055, col(blink ? '#1f3a7a' : '#2c6fd9'), 0.85);
+    }
+    if (c.t === 'power' && !c.broken) {
+      for (var p = 0; p < 5; p++) {
+        var ph = ((now / 2600) + p / 5 + gx * 0.13) % 1;
+        gsphere(a, gx + 0.22 + ph * 0.55, 2.2 + ph * 1.5, gy + 0.28 - ph * 0.2,
+                0.1 + ph * 0.24, shade('#e8edf0', 1 - ph * 0.12), 0.85);
+      }
+    }
+  }
+  /* street life (play only; frozen on pause because updateLife stops).
+     Citizens are ~0.35 tiles tall — about a third of a one-storey house,
+     far smaller than buildings; cars are proportional to them. */
+  if (screen === 'play' && S) {
+    life.cars.forEach(function (car) {
+      var ry = Math.atan2(car.dx, car.dy);
+      var ox = -car.dy * 0.16, oz = car.dx * 0.16;
+      var x = car.fx + ox, z = car.fy + oz;
+      blobShadow(a, x, z, 0.45, 0.45);
+      if (car.kind === 'motor') {
+        gbox(a, x, 0.14, z, 0.1, 0.13, 0.43, col(car.col), ry, 0, 0);
+        gcyl(a, x - car.dx * 0.2, 0.09, z - car.dy * 0.2, 0.09, 0.05, col('#22262c'), 8, ry, 0, Math.PI / 2);
+        gcyl(a, x + car.dx * 0.2, 0.09, z + car.dy * 0.2, 0.09, 0.05, col('#22262c'), 8, ry, 0, Math.PI / 2);
+        gbox(a, x, 0.3, z, 0.13, 0.2, 0.1, col('#3a6ea5'), ry, 0.18, 0);
+        gsphere(a, x + car.dx * 0.04, 0.46, z + car.dy * 0.04, 0.06, col('#e14b4b'), 1);
+      } else {
+        gbox(a, x, 0.16, z, 0.34, 0.19, 0.67, col(car.col), ry, 0, 0);
+        gbox(a, x - car.dx * 0.03, 0.33, z - car.dy * 0.03, 0.29, 0.17, 0.34, col('#bfe0ef'), ry, 0, 0);
+        [[-0.16, -0.22], [0.16, -0.22], [-0.16, 0.22], [0.16, 0.22]].forEach(function (o) {
+          var r = rotPt(ry, 0, 0, o[0], 0, o[1]);
+          gcyl(a, x + r[0], 0.08, z + r[2], 0.08, 0.06, col('#22262c'), 8, ry, 0, Math.PI / 2);
+        });
+        gbox(a, x + car.dx * 0.34, 0.18, z + car.dy * 0.34, 0.24, 0.06, 0.03, col('#ffe9a8'), ry, 0, 0);
+      }
+    });
+    life.peds.forEach(function (p) {
+      var ry = p.mode === 'trip' ? Math.atan2(p.dx, p.dy)
+                                 : Math.atan2(p.tx - p.fx, p.ty - p.fy);
+      drawPerson(a, p.fx, p.fy, ry, now, p.phase, p.idle <= 0, p);
+    });
+    if (life.president) {
+      var pr = life.president;
+      pr.guards.forEach(function (g) {
+        drawPerson(a, g.fx, g.fy, Math.atan2(g.dx, g.dy), now, g.phase, pr.idle <= 0,
+                   { skin: '#c98d64', hair: '#1c1a18', shirt: '#23262b', pants: '#1c1f24', cap: true });
+      });
+      drawPerson(a, pr.fx, pr.fy, Math.atan2(pr.dx, pr.dy), now, pr.phase, pr.idle <= 0,
+                 { skin: '#e8b48c', hair: '#2a2724', shirt: '#2b3442', pants: '#23262b',
+                   peci: true, suit: true });
+    }
+  }
+  /* ombak busa mengelilingi pulau berpasir */
+  for (var wi = 0; wi < 3; wi++) {
+    var wp = ((now / 4200) + wi / 3) % 1;
+    var wr = 12.3 + wp * 2.6, wcol = shade('#dff2fa', 1 - wp * 0.45);
+    flatQuad(a, 10, -0.5, 10 - wr, wr * 2, 0.34, wcol);
+    flatQuad(a, 10, -0.5, 10 + wr, wr * 2, 0.34, wcol);
+    flatQuad(a, 10 - wr, -0.5, 10, 0.34, wr * 2, wcol);
+    flatQuad(a, 10 + wr, -0.5, 10, 0.34, wr * 2, wcol);
+  }
+  /* perahu kecil lewat sesekali mengelilingi pulau */
+  var boatT = (now % 70000) / 70000;
+  if (boatT < 0.55) {
+    var ba = boatT / 0.55 * Math.PI * 2 - 0.6;
+    var bx = 10 + Math.cos(ba) * 15.5, bz = 10 + Math.sin(ba) * 15.5;
+    var bry = Math.atan2(-Math.sin(ba), Math.cos(ba)) + Math.PI / 2;
+    var bobY = Math.sin(now / 480) * 0.05;
+    gbox(a, bx, -0.32 + bobY, bz, 0.5, 0.34, 1.7, col('#8a5a33'), bry, 0, Math.sin(now / 620) * 0.05);
+    gbox(a, bx, -0.12 + bobY, bz, 0.62, 0.1, 1.5, col('#a06a3d'), bry, 0, 0);
+    gcyl(a, bx, 0.55 + bobY, bz, 0.035, 1.5, col('#6d4c2f'), 6);
+    gbox(a, bx + Math.cos(bry) * 0.42, 0.62 + bobY, bz - Math.sin(bry) * 0.42,
+         0.03, 1.05, 0.85, col('#ffffff'), bry, 0, 0);
+    gbox(a, bx + Math.cos(bry) * 0.42, 0.95 + bobY, bz - Math.sin(bry) * 0.42,
+         0.035, 0.34, 0.85, col('#d93a3a'), bry, 0, 0);
+  }
+  /* burung terbang melintas sesekali */
+  var birdT = (now % 46000) / 46000;
+  if (birdT < 0.3) {
+    var bxp = -8 + (birdT / 0.3) * 38;
+    for (var bi = 0; bi < 5; bi++) {
+      var flap = Math.sin(now / 130 + bi * 1.7) * 0.55;
+      var bxx = bxp - bi * 0.85, byy = 7.6 + (bi % 2) * 0.5, bzz = 4 + bi * 1.15;
+      gbox(a, bxx, byy, bzz - 0.22, 0.34, 0.035, 0.46, col('#33424f'), 0, 0, flap);
+      gbox(a, bxx, byy, bzz + 0.22, 0.34, 0.035, 0.46, col('#33424f'), 0, 0, -flap);
+      gsphere(a, bxx + 0.12, byy, bzz, 0.09, col('#46586a'), 0.8);
+    }
+  }
+  /* pekerja konstruksi di lokasi pembangunan */
+  if (screen === 'play' && S) {
+    var workers = 0;
+    for (var wi2 = 0; wi2 < S.grid.length && workers < 14; wi2++) {
+      var wc = S.grid[wi2];
+      if (!wc || !wc.construct) continue;
+      for (var wk = 0; wk < 2 && workers < 14; wk++, workers++) {
+        var wang = now / 2600 + wi2 * 1.7 + wk * Math.PI;
+        var wx = (wi2 % GRID) + 0.5 + Math.cos(wang) * 0.58;
+        var wz = ((wi2 / GRID) | 0) + 0.5 + Math.sin(wang) * 0.58;
+        drawPerson(a, wx, wz, wang + Math.PI / 2, now, wi2 + wk * 3, true,
+                   { skin: '#c98d64', hair: '#1c1a18', shirt: '#f2781f',
+                     pants: '#33526e', helmet: true });
+      }
+    }
+  }
+  /* mobil patroli polisi + truk damkar: rotator berkedip */
+  if (screen === 'play' && S) {
+    if (life.patrol) {
+      var pv = life.patrol, pry = Math.atan2(pv.dx, pv.dy);
+      var pox = -pv.dy * 0.16, poz = pv.dx * 0.16;
+      blobShadow(a, pv.fx + pox, pv.fy + poz, 0.45, 0.45);
+      gbox(a, pv.fx + pox, 0.16, pv.fy + poz, 0.34, 0.19, 0.67, col('#f4f7f9'), pry, 0, 0);
+      gbox(a, pv.fx + pox, 0.17, pv.fy + poz, 0.35, 0.1, 0.3, col('#2c6fd9'), pry, 0, 0);
+      gbox(a, pv.fx + pox - pv.dx * 0.03, 0.33, pv.fy + poz - pv.dy * 0.03, 0.29, 0.17, 0.34, col('#bfe0ef'), pry, 0, 0);
+      var pblink = (now / 300) % 2 < 1;
+      gsphere(a, pv.fx + pox - pv.dy * 0.08, 0.46, pv.fy + poz + pv.dx * 0.08, 0.055,
+              col(pblink ? '#ff3b30' : '#7a1f1a'), 0.85, true);
+      gsphere(a, pv.fx + pox + pv.dy * 0.08, 0.46, pv.fy + poz - pv.dx * 0.08, 0.055,
+              col(pblink ? '#1f3a7a' : '#2c6fd9'), 0.85, true);
+    }
+    if (life.fireTruck) {
+      var fv = life.fireTruck, fry = Math.atan2(fv.dx, fv.dy);
+      var fox = -fv.dy * 0.14, foz = fv.dx * 0.14;
+      blobShadow(a, fv.fx + fox, fv.fy + foz, 0.55, 0.55);
+      gbox(a, fv.fx + fox, 0.24, fv.fy + foz, 0.42, 0.34, 0.95, col('#d93a3a'), fry, 0, 0);
+      gbox(a, fv.fx + fox + fv.dx * 0.3, 0.42, fv.fy + foz + fv.dy * 0.3, 0.38, 0.3, 0.34, col('#b02a20'), fry, 0, 0);
+      gbox(a, fv.fx + fox - fv.dx * 0.1, 0.48, fv.fy + foz - fv.dy * 0.1, 0.14, 0.07, 0.7, col('#d8dee4'), fry, 0, 0);
+      var fblink = (now / 280) % 2 < 1;
+      gsphere(a, fv.fx + fox + fv.dx * 0.3, 0.62, fv.fy + foz + fv.dy * 0.3, 0.06,
+              col(fblink ? '#ff3b30' : '#7a1f1a'), 0.85, true);
+      if (fv.state === 'spray' && life.disaster) {
+        var ddx = life.disaster.x + 0.5 - fv.fx, ddy = life.disaster.y + 0.5 - fv.fy;
+        for (var spi = 0; spi < 7; spi++) {
+          var spp = ((now / 650) + spi / 7) % 1;
+          gsphere(a, fv.fx + ddx * spp, 0.55 + Math.sin(spp * Math.PI) * 0.75,
+                  fv.fy + ddy * spp, 0.05 + spp * 0.05, col('#9fd8f2'), 1);
+        }
+      }
+    }
+    /* visual bencana */
+    if (life.disaster) {
+      var dis = life.disaster, dcx = dis.x + 0.5, dcz = dis.y + 0.5;
+      if (dis.type === 'fire') {
+        for (var fi2 = 0; fi2 < 6; fi2++) {
+          var fa = fi2 / 6 * Math.PI * 2 + now / 300;
+          var fh = 0.55 + Math.sin(now / 90 + fi2 * 2.1) * 0.22;
+          gcone(a, dcx + Math.cos(fa) * 0.22, 0.35, dcz + Math.sin(fa) * 0.22,
+                0.17, fh, col(fi2 % 2 ? '#f2781f' : '#ffb02e'), 7);
+        }
+        gcone(a, dcx, 0.4, dcz, 0.24, 0.95 + Math.sin(now / 80) * 0.25, col('#ff8c2e'), 8);
+        for (var sm = 0; sm < 5; sm++) {
+          var sph = ((now / 2600) + sm / 5) % 1;
+          gsphere(a, dcx + sph * 0.7, 1.3 + sph * 1.8, dcz, 0.2 + sph * 0.35,
+                  shade('#4a4a52', 1 - sph * 0.3), 0.85);
+        }
+      } else if (dis.type === 'flood') {
+        var rise = Math.min(1, dis.t / 2500) * Math.min(1, (dis.dur - dis.t) / 2500);
+        flatQuad(a, dcx, 0.05 + rise * 0.13, dcz, 11, 11, col('#4d9fd8'));
+        flatQuad(a, dcx, 0.06 + rise * 0.13, dcz, 11.4, 0.4, col('#dff2fa'));
+        flatQuad(a, dcx, 0.06 + rise * 0.13, dcz, 0.4, 11.4, col('#dff2fa'));
+      } else if (dis.type === 'storm') {
+        for (var ri = 0; ri < 130; ri++) {
+          var rseed = ri * 53.3;
+          var rfall = ((now / 620) + (rseed % 1)) % 1;
+          gbox(a, (rseed * 11.7) % 26 - 3 + rfall * 1.6, 7 - rfall * 7,
+               (rseed * 5.3) % 26 - 3, 0.02, 0.42, 0.02, col('#bcd9ea'), 0, 0, 0.32);
+        }
+      } else if (dis.type === 'quake') {
+        for (var di2 = 0; di2 < 6; di2++) {
+          var dph = ((now / 1800) + di2 / 6) % 1;
+          gsphere(a, dcx + Math.cos(di2 * 2.4) * (0.5 + dph), 0.25 + dph * 0.7,
+                  dcz + Math.sin(di2 * 2.4) * (0.5 + dph), 0.22 + dph * 0.3,
+                  shade('#cbb98a', 1 - dph * 0.2), 0.8);
+        }
+      }
+    }
+  }
+  /* partikel musim: kelopak semi / daun gugur / salju turun */
+  if (SEASON !== 1) {
+    var pcols = SEASON === 0 ? ['#f7c8dd', '#ffffff', '#f2a9c9']
+              : SEASON === 2 ? ['#e8a13a', '#d97c2b', '#c2502e']
+              : ['#ffffff', '#eef6fb', '#ffffff'];
+    for (var si = 0; si < 90; si++) {
+      var seed = si * 37.7;
+      var fall = ((now / (SEASON === 3 ? 5200 : 6800)) + (seed % 1)) % 1;
+      var px2 = (seed * 13.3) % 24 - 2 + Math.sin(now / 900 + si) * 0.7;
+      var pz2 = (seed * 7.9) % 24 - 2;
+      var py2 = 6.5 - fall * 6.5;
+      gbox(a, px2, py2, pz2, 0.09, 0.02, 0.09, col(pcols[si % 3]),
+           now / 700 + si, now / 900 + si * 2, 0);
+    }
+  }
+  /* drifting clouds */
+  for (var ci = 0; ci < 6; ci++) {
+    var cxp = ((now / 900 + ci * 7.3) % 44) - 14;
+    var czp = 1 + ci * 2.7, cyp = 8.5 + (ci % 3) * 1.3;
+    gsphere(a, cxp, cyp, czp, 1.15, col('#ffffff'), 0.42);
+    gsphere(a, cxp + 1.0, cyp - 0.12, czp + 0.3, 0.8, col('#f4f9fc'), 0.42);
+    gsphere(a, cxp - 1.0, cyp - 0.15, czp - 0.2, 0.7, col('#eef6fb'), 0.42);
+  }
+  return new Float32Array(a);
+}
+/* demo city behind the lobby */
+var demoGrid = (function () {
+  var g = new Array(GRID * GRID).fill(null), seq = 0;
+  function put(x, y, t) { g[y * GRID + x] = { t: t, seq: seq++, on: true, broken: false, why: '' }; }
+  for (var x = 4; x < 16; x++) { put(x, 10, 'road'); put(10, x, 'road'); }
+  put(5, 9, 'house'); put(6, 9, 'house'); put(7, 9, 'warung'); put(8, 9, 'house');
+  put(12, 9, 'apart'); put(13, 9, 'office'); put(14, 9, 'house');
+  put(5, 11, 'park'); put(6, 11, 'house'); put(7, 11, 'school'); put(8, 11, 'clinic');
+  put(12, 11, 'hospital'); put(13, 11, 'house'); put(14, 11, 'warung');
+  put(9, 5, 'house'); put(11, 5, 'apart'); put(9, 7, 'police'); put(11, 7, 'fire');
+  put(9, 13, 'house'); put(11, 13, 'office'); put(5, 5, 'power'); put(14, 5, 'water');
+  put(5, 14, 'solar'); put(14, 14, 'park'); put(7, 14, 'university'); put(12, 14, 'istana');
+  return g;
+})();
+function matPersp(fov, aspect, near, far) {
+  var f = 1 / Math.tan(fov / 2), nf = 1 / (near - far);
+  return [f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) * nf, -1, 0, 0, 2 * far * near * nf, 0];
+}
+function matLook(e, tx, ty, tz) {
+  var zx = e.x - tx, zy = e.y - ty, zz = e.z - tz;
+  var zl = Math.hypot(zx, zy, zz); zx /= zl; zy /= zl; zz /= zl;
+  var xx = zz, xz = -zx; var xl = Math.hypot(xx, xz) || 1; xx /= xl; xz /= xl;
+  var yx = zy * xz, yy = zz * xx - zx * xz, yz = -zy * xx;
+  return [xx, yx, zx, 0, 0, yy, zy, 0, xz, yz, zz, 0,
+          -(xx * e.x + xz * e.z), -(yx * e.x + yy * e.y + yz * e.z), -(zx * e.x + zy * e.y + zz * e.z), 1];
+}
+function matMul(a, b) {
+  var o = new Array(16);
+  for (var c = 0; c < 4; c++) for (var r = 0; r < 4; r++) {
+    o[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3];
+  }
+  return o;
+}
+function initGL() {
+  try {
+    gl = glcv.getContext('webgl', { alpha: true, antialias: true }) ||
+         glcv.getContext('experimental-webgl', { alpha: true });
+  } catch (e) { gl = null; }
+  if (!gl) return;
+  var vs = 'attribute vec3 p; attribute vec3 n; attribute vec3 c;' +
+    'uniform mat4 mvp; uniform vec3 uTint; varying vec3 vc; varying float vd;' +
+    'void main(){ vec4 wp = mvp * vec4(p,1.0); gl_Position = wp; vd = wp.w;' +
+    ' if (dot(n,n) < 0.01) { vc = c; } else {' +
+    ' vec3 L = normalize(vec3(0.45,0.85,0.35));' +
+    ' float dif = max(dot(normalize(n), L), 0.0);' +
+    ' vc = c * uTint * (0.58 + 0.52 * dif); } }';
+  var fs = 'precision mediump float; varying vec3 vc; varying float vd; uniform vec3 uFog;' +
+    'void main(){ float f = smoothstep(34.0, 85.0, vd);' +
+    ' vec3 col = mix(vc, uFog, f * 0.75);' +
+    ' gl_FragColor = vec4(col, 1.0); }';
+  function sh(type, src) {
+    var s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+    return s;
+  }
+  glProg = gl.createProgram();
+  gl.attachShader(glProg, sh(gl.VERTEX_SHADER, vs));
+  gl.attachShader(glProg, sh(gl.FRAGMENT_SHADER, fs));
+  gl.linkProgram(glProg);
+  if (!gl.getProgramParameter(glProg, gl.LINK_STATUS)) { gl = null; return; }
+  gl.useProgram(glProg);
+  bufStatic = gl.createBuffer(); bufDyn = gl.createBuffer();
+  gl.enable(gl.DEPTH_TEST);
+}
+function bindBuf(buf, data, dynamic) {
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, data, dynamic ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW);
+  var stride = 36;
+  [['p', 0], ['n', 12], ['c', 24]].forEach(function (at) {
+    var loc = gl.getAttribLocation(glProg, at[0]);
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, 3, gl.FLOAT, false, stride, at[1]);
+  });
+  return data.length / 9;
+}
+function renderGL(now) {
+  if (!gl) return;
+  var rect = glRect();
+  var sx = view.offX + rect.x * view.scale, sy = view.offY + rect.y * view.scale;
+  var sw = rect.w * view.scale, sh2 = rect.h * view.scale;
+  gl.viewport(sx * view.dpr, glcv.height - (sy + sh2) * view.dpr, sw * view.dpr, sh2 * view.dpr);
+  gl.enable(gl.SCISSOR_TEST);
+  gl.scissor(sx * view.dpr, glcv.height - (sy + sh2) * view.dpr, sw * view.dpr, sh2 * view.dpr);
+  gl.clearColor(0, 0, 0, 0);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  var grid = screen === 'play' && S ? S.grid : demoGrid;
+  SEASON = (screen === 'play' && S) ? (S.season || 0) : Math.floor(envClock / 45000) % 4;
+  var sig = (screen === 'play' ? 'p' : 'd') + (NIGHTF > 0.5 ? 'N' : 'D') + SEASON + grid.map(function (c) {
+    return c ? c.t[0] + c.t[1] + (c.broken ? '!' : '') + (c.on ? '+' : '-') + (c.construct ? 'c' + Math.floor((c.buildT || 0) / c.construct * 16) : '') : '.';
+  }).join('');
+  if (sig !== staticSig) {
+    staticSig = sig;
+    var data = buildStatic(grid);
+    gl.bindBuffer(gl.ARRAY_BUFFER, bufStatic);
+    gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+    staticCount = data.length / 9;
+  }
+  var e = camEye();
+  var mvp = matMul(matPersp(FOV, rect.w / rect.h, 0.1, 220), matLook(e, cam3.tx, 0, cam3.tz));
+  gl.uniformMatrix4fv(gl.getUniformLocation(glProg, 'mvp'), false, mvp);
+  var env = envPhase();
+  var tint = env.tint;
+  if (screen === 'play' && life.disaster && life.disaster.lightning > 0)
+    tint = [1.5, 1.5, 1.65];
+  gl.uniform3fv(gl.getUniformLocation(glProg, 'uTint'), tint);
+  gl.uniform3fv(gl.getUniformLocation(glProg, 'uFog'), env.fog);
+  gl.bindBuffer(gl.ARRAY_BUFFER, bufStatic);
+  var stride = 36;
+  [['p', 0], ['n', 12], ['c', 24]].forEach(function (at) {
+    var loc = gl.getAttribLocation(glProg, at[0]);
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, 3, gl.FLOAT, false, stride, at[1]);
+  });
+  gl.drawArrays(gl.TRIANGLES, 0, staticCount);
+  var dyn = buildDynamic(now);
+  var dn = bindBuf(bufDyn, dyn, true);
+  gl.drawArrays(gl.TRIANGLES, 0, dn);
+  gl.disable(gl.SCISSOR_TEST);
+}
+
+
+/* ---------------- screens (2D HUD over the 3D city) ---------------- */
+function bg() {
+  var env = envPhase();
+  var g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, rgbCss(env.skyTop));
+  g.addColorStop(0.42, rgbCss(env.skyBot));
+  g.addColorStop(1, rgbCss(env.skyBot));
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  /* bintang samar saat malam */
+  if (env.night > 0.25) {
+    ctx.fillStyle = 'rgba(255,255,255,' + (0.75 * env.night).toFixed(2) + ')';
+    for (var i = 0; i < 70; i++) {
+      var sx = ((i * 197.3) % W), sy = ((i * 89.7) % (H * 0.42));
+      ctx.fillRect(sx, sy, i % 5 === 0 ? 2 : 1.2, i % 5 === 0 ? 2 : 1.2);
+    }
+  }
+  /* matahari / bulan melintas */
+  var ang = env.t * Math.PI * 2 - Math.PI / 2;
+  var sunX = W / 2 + Math.cos(ang) * W * 0.42, sunY = 150 - Math.sin(ang) * 105;
+  if (env.night < 0.85) {
+    ctx.fillStyle = 'rgba(255,214,90,' + (0.95 * (1 - env.night)).toFixed(2) + ')';
+    ctx.beginPath(); ctx.arc(sunX, sunY, 21, 0, 7); ctx.fill();
+  }
+  if (env.night > 0.3) {
+    ctx.fillStyle = 'rgba(240,244,255,' + (0.95 * env.night).toFixed(2) + ')';
+    ctx.beginPath(); ctx.arc(W - sunX, 320 - sunY, 15, 0, 7); ctx.fill();
+    ctx.fillStyle = rgbCss(env.skyTop);
+    ctx.beginPath(); ctx.arc(W - sunX + 7, 314 - sunY, 13, 0, 7); ctx.fill();
+  }
+}
+function drawStatusIcons() {
+  if (!S) return;
+  ctx.save();
+  ctx.beginPath(); ctx.rect(0, VP.y, W, VP.h); ctx.clip();
+  for (var i = 0; i < S.grid.length; i++) {
+    var c = S.grid[i];
+    if (!c || c.t === 'road') continue;
+    if (c.construct) {  /* indikator progres konstruksi */
+      var pp = project((i % GRID) + 0.5, (BHEIGHT[c.t] || 1) + 0.45, ((i / GRID) | 0) + 0.5);
+      if (!pp.behind && pp.x > -40 && pp.x < W + 40 && pp.y > VP.y - 20 && pp.y < VP.y + VP.h + 20) {
+        var frac = Math.min(1, (c.buildT || 0) / c.construct);
+        ctx.fillStyle = 'rgba(11,50,70,.85)'; rr(pp.x - 22, pp.y - 7, 44, 13, 6); ctx.fill();
+        ctx.fillStyle = '#ffd94d'; rr(pp.x - 20, pp.y - 5, 40 * frac, 9, 4); ctx.fill();
+        txt('🏗', pp.x, pp.y - 16, 13, '#fff', 'center');
+      }
+      continue;
+    }
+    var icon = c.broken ? '🔧' : c.why === 'power' ? '⚡' : c.why === 'water' ? '💧' : c.why === 'road' ? '🛣' : '';
+    if (!icon) continue;
+    var p = project((i % GRID) + 0.5, (BHEIGHT[c.t] || 1) + 0.55, ((i / GRID) | 0) + 0.5);
+    if (p.behind || p.x < -30 || p.x > W + 30 || p.y < VP.y - 20 || p.y > VP.y + VP.h + 20) continue;
+    var bob = Math.sin(Date.now() / 300 + i) * 2;
+    ctx.fillStyle = 'rgba(255,255,255,.96)';
+    ctx.beginPath(); ctx.arc(p.x, p.y + bob, 12, 0, 7); ctx.fill();
+    ctx.strokeStyle = 'rgba(163,51,51,.8)'; ctx.lineWidth = 1.6; ctx.stroke();
+    txt(icon, p.x, p.y + bob + 0.5, 13, '#333', 'center');
+  }
+  /* emotion bubbles above citizens / buildings */
+  life.emotes.forEach(function (e) {
+    var fx = e.ped ? e.ped.fx : e.fx, fy = e.ped ? e.ped.fy : e.fy;
+    var p = project(fx, e.ped ? 0.62 : 2.0, fy);
+    if (p.behind) return;
+    var t01 = e.age / e.life;
+    var alpha = t01 < 0.15 ? t01 / 0.15 : t01 > 0.7 ? (1 - t01) / 0.3 : 1;
+    var y = p.y - t01 * 16;
+    if (p.x < -40 || p.x > W + 40 || y < VP.y - 10 || y > VP.y + VP.h + 20) return;
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+    ctx.fillStyle = 'rgba(255,255,255,.96)';
+    ctx.beginPath(); ctx.arc(p.x, y, 12, 0, 7); ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(p.x - 4, y + 10); ctx.lineTo(p.x + 4, y + 10); ctx.lineTo(p.x, y + 17);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(35,64,79,.25)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(p.x, y, 12, 0, 7); ctx.stroke();
+    txt(e.txt, p.x, y + 0.5, 14, '#333', 'center');
+    ctx.restore();
+  });
+  ctx.restore();
+}
+function drawLobby() {
+  /* live 3D demo city orbits behind the lobby panels */
+  ctx.fillStyle = 'rgba(8,36,52,.18)'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = 'rgba(6,30,42,.25)'; rr(20, 59, W - 40, 128, 18); ctx.fill();
+  ctx.fillStyle = 'rgba(11,50,70,.88)'; rr(20, 56, W - 40, 128, 18); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,.20)'; ctx.lineWidth = 1; rr(20, 56, W - 40, 128, 18); ctx.stroke();
+  txt('🏙️ ' + t('title'), W / 2, 96, 34, '#ffd94d', 'center', '900');
+  txt(t('sub') + ' • ' + VERSION, W / 2, 130, 15, '#cfe9ff', 'center', '700');
+  txt('Nusa Creative Network', W / 2, 156, 12, '#9fc6dd', 'center');
+  ctx.fillStyle = 'rgba(6,30,42,.18)'; rr(20, 302.5, W - 40, 58, 12); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.92)'; rr(20, 300, W - 40, 58, 12); ctx.fill();
+  ctx.strokeStyle = 'rgba(35,64,79,.25)'; ctx.lineWidth = 1; rr(20, 300, W - 40, 58, 12); ctx.stroke();
+  wrapText(t('startTip'), W - 70, 13).forEach(function (ln, i) { txt(ln, W / 2, 322 + i * 16, 13, '#23404f', 'center'); });
+  var slots = readSlots();
+  for (var i = 0; i < 3; i++) {
+    var y = 372 + i * 82, s = slots[i];
+    ctx.fillStyle = 'rgba(6,30,42,.25)'; rr(20, y + 2.5, W - 40, 72, 14); ctx.fill();
+    ctx.fillStyle = 'rgba(11,50,70,.9)'; rr(20, y, W - 40, 72, 14); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.16)'; ctx.lineWidth = 1; rr(20, y, W - 40, 72, 14); ctx.stroke();
+    pushBtn('slot:' + i, 20, y, W - 96, 72);
+    txt(t('slot') + ' ' + (i + 1), 36, y + 20, 15, '#ffd94d', 'left', '800');
+    if (s) {
+      var dd = (function () { var keep = S; S = s; var d = recompute(); S = keep; return d; })();
+      txt('👑 ' + s.name + ' • ' + t('day') + ' ' + s.day + ' • 👥 ' + dd.pop + ' • ' + fmt(s.money), 36, y + 46, 13, '#fff', 'left');
+      txt(t('cont'), W - 130, y + 36, 15, '#7be495', 'center', '800');
+    } else {
+      txt(t('empty') + ' — ' + t('newGame'), 36, y + 46, 13, '#cfe9ff', 'left');
+      txt(t('play'), W - 130, y + 36, 15, '#7be495', 'center', '800');
+    }
+    if (s) drawBtn('del:' + i, W - 84, y + 8, 56, 56, '🗑', { bg: '#8c3a34', size: 18 });
+  }
+  drawBtn('help', 20, 626, 152, 54, t('howto'), { bg: '#1d5f7a' });
+  drawBtn('lang', 180, 626, 84, 54, LANG === 'id' ? '🌐 ID' : '🌐 EN', { bg: '#1d5f7a' });
+  drawBtn('sound', 272, 626, 60, 54, settings.sound ? '🔊' : '🔇', { bg: '#1d5f7a', size: 18 });
+  drawBtn('music', 340, 626, 60, 54, settings.music ? '🎵' : '🚫', { bg: settings.music ? '#1d8a4e' : '#5a6a72', size: 18 });
+  drawBtn('exp', 20, 692, 186, 54, '⬆ ' + t('export_'), { bg: '#2c557f' });
+  drawBtn('imp', 214, 692, 186, 54, '⬇ ' + t('import_'), { bg: '#2c557f' });
+  if (installReady()) drawBtn('install', 100, 198, 220, 52, t('installBtn'), { bg: '#1d8a4e', size: 17 });
+}
+function drawHelp() {
+  bg();
+  ctx.fillStyle = 'rgba(6,30,42,.25)'; rr(16, 43, W - 32, 620, 16); ctx.fill();
+  ctx.fillStyle = 'rgba(11,50,70,.94)'; rr(16, 40, W - 32, 620, 16); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 1; rr(16, 40, W - 32, 620, 16); ctx.stroke();
+  txt(t('howto'), W / 2, 78, 22, '#ffd94d', 'center', '900');
+  var lines = [t('guide1'), t('guide2'), t('guide3'), t('guide4'), t('guide5'), t('guide6')];
+  var y = 122;
+  lines.forEach(function (ln) {
+    wrapText(ln, W - 76, 15).forEach(function (w2) { txt(w2, 40, y, 15, '#fff', 'left'); y += 22; });
+    y += 12;
+  });
+  txt(t('build') + ':', 40, y + 6, 15, '#ffd94d', 'left', '800'); y += 30;
+  BUILDINGS.forEach(function (b) {
+    txt('• ' + t('b_' + b.id) + ' — ' + fmt(b.cost) + ' • ' + t('upkeep') + ' ' + fmt(b.upkeep) + t('perDay'), 40, y, 13, '#cfe9ff', 'left');
+    y += 21;
+  });
+  drawBtn('back', 110, 676, 200, 56, t('back'), { bg: '#1d5f7a', size: 16 });
+}
+var TOOLS = ['inspect', 'demolish'].concat(BUILDINGS.map(function (b) { return b.id; }));
+function toolLabel(id) {
+  if (id === 'inspect') return '🔍\n' + t('inspect');
+  if (id === 'demolish') return '🧨\n' + t('demolish');
+  return toolIcon(id) + '\n' + t('b_' + id);
+}
+function toolIcon(id) {
+  return { road: '🛣', house: '🏠', apart: '🏢', warung: '🏪', office: '🏬', park: '🌳', power: '⚡', solar: '🔆', water: '💧', school: '🏫', hospital: '🏥', police: '🚔', fire: '🚒', clinic: '🩺', university: '🎓', istana: '🏛' }[id] || '🏗';
+}
+function drawInfoPanel() {
+  ctx.fillStyle = 'rgba(6,30,42,.22)'; rr(6, 477, W - 12, 62, 14); ctx.fill();
+  ctx.fillStyle = 'rgba(11,50,70,.90)'; rr(6, 474, W - 12, 62, 14); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,.15)'; ctx.lineWidth = 1; rr(6, 474, W - 12, 62, 14); ctx.stroke();
+  var lines = [];
+  if (selTool === 'inspect') {
+    if (selCell >= 0 && S.grid[selCell]) {
+      var cell = S.grid[selCell], def = BDEF[cell.t];
+      var stat = cell.broken ? '🔧 ' + t('broken') : cell.on ? '✅ ' + t('okStat') :
+        (cell.why === 'road' ? '🛣 ' + t('noRoad') : cell.why === 'power' ? '⚡ ' + t('noPower') : cell.why === 'water' ? '💧 ' + t('noWater') : t('inactive'));
+      lines = [toolIcon(cell.t) + ' ' + t('b_' + cell.t) + ' — ' + stat,
+               t('upkeep') + ' ' + fmt(def.upkeep) + t('perDay') + (def.pop ? ' • 👥 ' + def.pop : '') + (def.jobs ? ' • 💼 ' + def.jobs : '')];
+      if (cell.broken) drawBtn('act:repair', 300, 481, 108, 48, '🔧 Rp 1.000', { bg: '#b57708', size: 13 });
+      else drawBtn('act:demolish', 300, 481, 108, 48, '🧨 ' + t('demolish'), { bg: '#8c3a34', size: 12 });
+    } else lines = ['🔍 ' + t('inspect') + ': ' + t('guide1'), '💰 ' + fmt(S.lastIncome) + ' / ' + '📉 ' + fmt(S.lastExpense) + ' ' + t('perDay')];
+  } else if (selTool === 'demolish') {
+    lines = ['🧨 ' + t('demolish') + ' — ' + (LANG === 'id' ? 'ketuk bangunan untuk membongkarnya.' : 'tap a building to demolish it.')];
+  } else {
+    var d2 = BDEF[selTool];
+    var bits = [t('cost') + ' ' + fmt(d2.cost), t('upkeep') + ' ' + fmt(d2.upkeep) + t('perDay')];
+    if (d2.pow > 0) bits.push('⚡ +' + d2.pow); if (d2.pow < 0) bits.push('⚡ ' + d2.pow);
+    if (d2.wat > 0) bits.push('💧 +' + d2.wat); if (d2.wat < 0) bits.push('💧 ' + d2.wat);
+    if (d2.pop) bits.push('👥 +' + d2.pop); if (d2.jobs) bits.push('💼 ' + d2.jobs);
+    lines = [toolIcon(selTool) + ' ' + t('b_' + selTool), bits.join(' • ')];
+  }
+  lines.forEach(function (ln, i) { txt(ln, 14, 496 + i * 22, 13, '#fff', 'left', i ? '600' : '800'); });
+}
+function drawPalette() {
+  txt(t('build'), 10, 550, 13, '#123c4f', 'left', '900');
+  var per = 8, pages = Math.ceil(TOOLS.length / per);
+  var start = palPage * per;
+  for (var i = 0; i < per; i++) {
+    var id = TOOLS[start + i]; if (!id) break;
+    var col = i % 4, row = (i / 4) | 0;
+    var x = 48 + col * 82, y = 558 + row * 70, w = 78, h = 66;
+    var afford = id !== 'inspect' && id !== 'demolish' ? S.money >= BDEF[id].cost : true;
+    drawBtn('tool:' + id, x, y, w, h, toolLabel(id) + (id !== 'inspect' && id !== 'demolish' ? '\n' + fmt(BDEF[id].cost).replace('Rp ', '') : ''), {
+      bg: selTool === id ? '#b57708' : (afford ? '#1d5f7a' : '#5a6a72'), sel: selTool === id, size: 11
+    });
+  }
+  drawBtn('page:-1', 0, 570, 44, 100, '◀', { bg: palPage > 0 ? '#2c557f' : '#5a6a72', size: 16 });
+  drawBtn('page:1', 376, 570, 44, 100, '▶', { bg: palPage < pages - 1 ? '#2c557f' : '#5a6a72', size: 16 });
+}
+function drawToolbar() {
+  ctx.fillStyle = 'rgba(11,50,70,.92)';
+  ctx.beginPath();
+  ctx.moveTo(0, H); ctx.lineTo(0, 710);
+  ctx.quadraticCurveTo(0, 700, 10, 700); ctx.lineTo(W - 10, 700);
+  ctx.quadraticCurveTo(W, 700, W, 710); ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = 'rgba(255,217,77,.45)'; ctx.fillRect(10, 700, W - 20, 1.6);
+  drawBtn('menu', 6, 706, 76, 48, '🏠 ' + t('menu'), { bg: '#1d5f7a', size: 12 });
+  drawBtn('code', 88, 706, 76, 48, t('code'), { bg: '#1d5f7a', size: 11 });
+  drawBtn('help', 170, 706, 76, 48, t('howto'), { bg: '#1d5f7a', size: 11 });
+  drawBtn('sound', 252, 706, 76, 48, (settings.sound ? '🔊 ' : '🔇 ') + t('sound'), { bg: '#1d5f7a', size: 11 });
+  drawBtn('lang', 334, 706, 80, 48, LANG === 'id' ? '🌐 ID' : '🌐 EN', { bg: '#1d5f7a', size: 12 });
+}
+function drawModal() {
+  ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = 'rgba(0,0,0,.30)'; rr(30, 246, W - 60, 240, 16); ctx.fill();
+  ctx.fillStyle = '#fdfdf8'; rr(30, 240, W - 60, 240, 16); ctx.fill();
+  ctx.strokeStyle = 'rgba(90,40,40,.25)'; ctx.lineWidth = 1; rr(30, 240, W - 60, 240, 16); ctx.stroke();
+  txt(evModal.title, W / 2, 272, 19, '#a33', 'center', '900');
+  wrapText(evModal.body, W - 100, 14).forEach(function (ln, i) { txt(ln, W / 2, 306 + i * 20, 14, '#333', 'center'); });
+  evModal.buttons.forEach(function (b, i) {
+    drawBtn('ev:' + i, 70, 372 + i * 58, W - 140, 50, b.label, { bg: i === 0 ? '#1d7a3a' : '#8c3a34', size: 15 });
+  });
+}
+
+/* ---------------- main loop ---------------- */
+function drawPlay() {
+  refresh();
+  /* opaque bands above/below the 3D viewport */
+  var gTop = ctx.createLinearGradient(0, 0, 0, VP.y);
+  gTop.addColorStop(0, '#5ea8d4'); gTop.addColorStop(1, '#a8d3ea');
+  ctx.fillStyle = gTop; ctx.fillRect(0, 0, W, VP.y);
+  var gBot = ctx.createLinearGradient(0, VP.y + VP.h, 0, H);
+  gBot.addColorStop(0, '#8fce6e'); gBot.addColorStop(1, '#5da34c');
+  ctx.fillStyle = gBot; ctx.fillRect(0, VP.y + VP.h, W, H - VP.y - VP.h);
+  /* top bar */
+  ctx.fillStyle = 'rgba(11,50,70,.92)';
+  ctx.beginPath();
+  ctx.moveTo(0, 0); ctx.lineTo(W, 0); ctx.lineTo(W, 38);
+  ctx.quadraticCurveTo(W, 48, W - 10, 48); ctx.lineTo(10, 48);
+  ctx.quadraticCurveTo(0, 48, 0, 38); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = 'rgba(255,217,77,.55)'; ctx.fillRect(10, 46.4, W - 20, 1.6);
+  txt('📅 ' + t('day') + ' ' + S.day, 10, 24, 15, '#fff', 'left', '800');
+  txt('👑 ' + t('rank' + D.rank), 118, 24, 13, '#ffd94d', 'left', '700');
+  drawBtn('pause', 268, 0, 48, 48, S.paused ? '▶' : '⏸', { bg: '#1d5f7a', size: 16 });
+  drawBtn('speed', 320, 0, 48, 48, '⏩' + S.speed + 'x', { bg: '#1d5f7a', size: 13 });
+  drawBtn('menu', 372, 0, 48, 48, '🏠', { bg: '#1d5f7a', size: 16 });
+  var chips = [
+    ['💰', fmt(S.money), S.money < 0 ? '#ff9a8a' : '#fff'],
+    ['👥', '' + D.pop, '#fff'],
+    ['⚡', D.powUse + '/' + D.powSupply, D.powDemand > D.powSupply ? '#ff9a8a' : '#fff'],
+    ['💧', D.watUse + '/' + D.watSupply, D.watDemand > D.watSupply ? '#ff9a8a' : '#fff'],
+    ['😊', '' + D.happy, D.happy >= 60 ? '#7be495' : '#ffd94d']
+  ];
+  var cw = [118, 62, 78, 78, 60];
+  var cx = 6;
+  chips.forEach(function (c, i) {
+    ctx.fillStyle = 'rgba(6,30,42,.22)'; rr(cx, 54.5, cw[i], 40, 11); ctx.fill();
+    ctx.fillStyle = 'rgba(11,50,70,.88)'; rr(cx, 52, cw[i], 40, 11); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.16)'; ctx.lineWidth = 1; rr(cx, 52, cw[i], 40, 11); ctx.stroke();
+    txt(c[0] + ' ' + c[1], cx + cw[i] / 2, 72, cw[i] > 100 ? 13 : 14, c[2], 'center', '800');
+    cx += cw[i] + 4;
+  });
+  ctx.fillStyle = 'rgba(120,84,0,.25)'; rr(6, 98.5, W - 12, 38, 11); ctx.fill();
+  ctx.fillStyle = 'rgba(255,217,77,.95)'; rr(6, 96, W - 12, 38, 11); ctx.fill();
+  ctx.strokeStyle = 'rgba(122,84,0,.55)'; ctx.lineWidth = 1; rr(6, 96, W - 12, 38, 11); ctx.stroke();
+  var mtxt;
+  if (S.quest) mtxt = '⭐ ' + t('questPark') + ' (' + Math.max(0, S.quest.deadline - S.day + 1) + ' ' + t('day') + ')';
+  else if (S.missionIdx < MISSIONS.length) mtxt = '🎯 ' + t('mission') + ': ' + t(MISSIONS[S.missionIdx].key) + '  •  +' + fmt(MISSIONS[S.missionIdx].reward);
+  else mtxt = '🏆 ' + t('allMissionsDone');
+  txt(mtxt, W / 2, 115, 13, '#4a3200', 'center', '800');
+  if (S.money < 0) txt('⚠ ' + t('deficit'), W / 2, VP.y + 16, 12, '#a11', 'center', '800');
+  drawStatusIcons();
+  ctx.fillStyle = 'rgba(11,50,70,.88)'; rr(6, VP.y + 6, 104, 32, 10); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.lineWidth = 1; rr(6, VP.y + 6, 104, 32, 10); ctx.stroke();
+  txt(t('season' + (S.season || 0)), 58, VP.y + 23, 14, '#fff', 'center', '800');
+  if (life.disaster) {
+    ctx.fillStyle = 'rgba(160,30,30,.94)'; rr(W / 2 - 130, VP.y + 6, 260, 34, 10); ctx.fill();
+    txt(t('dis_' + life.disaster.type), W / 2, VP.y + 24, 15, '#fff', 'center', '900');
+  }
+  drawBtn('zin', W - 56, VP.y + 8, 48, 48, '＋', { bg: 'rgba(29,95,122,.92)', size: 22 });
+  drawBtn('zout', W - 56, VP.y + 62, 48, 48, '−', { bg: 'rgba(29,95,122,.92)', size: 24 });
+  drawBtn('zhome', W - 56, VP.y + 116, 48, 48, '⌂', { bg: 'rgba(29,95,122,.92)', size: 20 });
+  drawBtn('music', W - 56, VP.y + 170, 48, 48, settings.music ? '🎵' : '🚫',
+          { bg: settings.music ? 'rgba(29,138,78,.92)' : 'rgba(90,106,114,.92)', size: 18 });
+  drawInfoPanel();
+  drawPalette();
+  drawToolbar();
+  if (evModal) drawModal();
+  if (toastMsg && Date.now() < toastUntil) {
+    ctx.fillStyle = 'rgba(6,30,42,.25)'; rr(30, 302.5, W - 60, 40, 12); ctx.fill();
+    ctx.fillStyle = 'rgba(11,50,70,.94)'; rr(30, 300, W - 60, 40, 12); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,217,77,.35)'; ctx.lineWidth = 1; rr(30, 300, W - 60, 40, 12); ctx.stroke();
+    txt(toastMsg, W / 2, 320, 14, '#ffd94d', 'center', '800');
+  }
+  if (S.paused) txt('⏸ ' + t('paused'), W / 2, VP.y + VP.h - 18, 16, '#a11', 'center', '900');
+}
+
+/* ---------------- main loop ---------------- */
+var dayAcc = 0, lastFrame = 0, lobbyYaw = -0.72;
+function frame(ts) {
+  var dt = Math.min(100, ts - (lastFrame || ts)); lastFrame = ts;
+  if (screen === 'play' && S) {
+    if (!S.paused && !evModal) {
+      updateLife(dt * S.speed);
+      dayAcc += dt * S.speed;
+      while (dayAcc >= DAY_MS) {
+        dayAcc -= DAY_MS;
+        var before = D ? D.rank : 0;
+        dayTick();
+        if (D && D.rank > before) { toast('🎉 ' + t('rankUp') + ' ' + t('rank' + D.rank)); sfx('success'); }
+      }
+    }
+  } else if (screen === 'lobby') {
+    lobbyYaw += dt * 0.00006;
+    cam3.tx = 10; cam3.tz = 10; cam3.yaw = lobbyYaw; cam3.pitch = 0.78; cam3.dist = 27;
+  }
+  /* jam lingkungan: maju kecuali gameplay sedang pause */
+  if (!(screen === 'play' && S && S.paused)) envClock += dt;
+  renderGL(envClock);
+  ctx.setTransform(view.dpr * view.scale, 0, 0, view.dpr * view.scale, view.dpr * view.offX, view.dpr * view.offY);
+  ctx.clearRect(-view.offX / view.scale, -view.offY / view.scale, W + 2 * view.offX / view.scale, H + 2 * view.offY / view.scale);
+  BTN = [];
+  if (screen === 'play' && S) drawPlay();
+  else if (screen === 'help') drawHelp();
+  else drawLobby();
+  requestAnimationFrame(frame);
+}
+loadSettings();
+initGL();
+bindInput();
+requestAnimationFrame(frame);
+
+/* test/debug handle */
+try {
+  window.KN = {
+    get S() { return S; }, set S(v) { S = v; },
+    get D() { return D; }, get screen() { return screen; }, set screen(v) { screen = v; },
+    get selTool() { return selTool; }, set selTool(v) { selTool = v; },
+    get evModal() { return evModal; },
+    defaultState: defaultState, BUILDINGS: BUILDINGS, BDEF: BDEF, MISSIONS: MISSIONS,
+    placeBuilding: placeBuilding, demolish: demolish, repair: repair, recompute: recompute,
+    refresh: refresh, dayTick: dayTick, checkMissions: checkMissions, rankIdx: rankIdx,
+    exportCode: exportCode, importCode: importCode, readSlots: readSlots, writeSlot: writeSlot,
+    readSlot: readSlot, deleteSlot: deleteSlot, newGame: newGame, startPlay: startPlay,
+    eventAction: eventAction, rollEvent: rollEvent, setLang: setLang, t: t,
+    get LANG() { return LANG; }, cellCenter: cellCenter, screenToCell: screenToCell,
+    get cam() { return cam3; }, VP: VP, camHome: camHome, clampCam: clampCam, project: project,
+    get life() { return life; }, updateLife: updateLife, resetLife: resetLife, GRID: GRID,
+    setCam: function (yaw, pitch, dist, tx, tz) {
+      cam3.yaw = yaw; cam3.pitch = pitch; cam3.dist = dist;
+      if (tx !== undefined) cam3.tx = tx; if (tz !== undefined) cam3.tz = tz;
+      clampCam();
+    },
+    buttons: function () { return BTN; }, toCSS: toCSS, toLogical: toLogical,
+    handleTap: handleTap, VERSION: VERSION, SAVE_KEY: SAVE_KEY,
+    installReady: installReady, isStandalone: isStandalone, fmt: fmt,
+    musicInfo: function () { return { bars: musicBars, on: settings.music, sound: settings.sound,
+                                       running: !!musicTimer, ctx: AC ? AC.state : 'none' }; },
+    setEnv: function (ms) { envClock = ms; envPhase(); },
+    triggerDisaster: triggerDisaster, lightGreen: lightGreen, seasonOf: seasonOf, completeConstruction: completeConstruction,
+    get nightF() { return NIGHTF; }, get envClock() { return envClock; },
+    get glOk() { return !!gl; }
+  };
+} catch (e) {}
+</script>
+</body>
+</html>
