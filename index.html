@@ -35,15 +35,15 @@
    its OWN save slots and NCITY3D1- save codes. Single file,
    no libraries, works offline as a PWA.
    ============================================================ */
-var VERSION = 'v1.4';
-var CACHE_TAG = 'kotanusa3d-v5';
+var VERSION = 'v1.4.1';
+var CACHE_TAG = 'kotanusa3d-v6';
 var W = 420, H = 760;              /* logical resolution (portrait) */
 var LAND = true;                   /* landscape-only 760x420 */
 var PHYS_PORTRAIT = false;         /* HP fisik masih tegak */
 var GRID = 20;  /* 20x20 sejak v1.1; save 16x16 dimigrasikan ke tengah */                     /* 16 x 16 tiles (v1.0/v1.1 saves: 12x12, migrated) */
 var VP = { x: 0, y: 136, w: W, h: 334 };  /* 3D city viewport (logical px) */
 /* Orbit camera: target on the ground plane + yaw/pitch/distance. */
-var cam3 = { tx: 10, tz: 10, yaw: -0.72, pitch: 0.92, dist: 31 };
+var cam3 = { tx: 10, tz: 10, yaw: -0.72, pitch: 0.86, dist: 20 };
 var DAY_MS = 60000;                /* 1 hari permainan = 60 dtk nyata (2x = 30 dtk) */
 var SAVE_KEY = 'kotanusa3d_save_v1';  /* own slots, apart from the 2.5D game */
 
@@ -1118,7 +1118,7 @@ function hitBtn(x, y) {
 var palOpen = false, inspectOpen = false, utilView = false, ghostIdx = -1;
 var SHEET_Y = 436;  /* tepi atas sheet; VP kota menyusut sampai sini saat terbuka */
 /* ---------------- orbit camera ---------------- */
-function camHome() { cam3.tx = 10; cam3.tz = 10; cam3.yaw = -0.72; cam3.pitch = 0.92; cam3.dist = 31; }
+function camHome() { cam3.tx = 10; cam3.tz = 10; cam3.yaw = -0.72; cam3.pitch = 0.86; cam3.dist = 20; }
 function clampCam() {
   cam3.pitch = Math.max(0.32, Math.min(1.32, cam3.pitch));
   cam3.dist = Math.max(8, Math.min(54, cam3.dist));
@@ -1271,13 +1271,14 @@ function dispatch(id) {
     setGfx(settings.gfx === 'auto' ? 'low' : settings.gfx === 'low' ? 'high' : 'auto');
     return;
   }
-  if (p[0] === 'slot') { startPlay(parseInt(p[1], 10)); return; }
+  if (p[0] === 'slot') { enterFullscreen(); startPlay(parseInt(p[1], 10)); return; }
   if (p[0] === 'del') {
     var i = parseInt(p[1], 10);
     try { if (confirm(t('delConfirm'))) deleteSlot(i); } catch (e) { deleteSlot(i); }
     return;
   }
   if (id === 'install') { doInstall(); return; }
+  if (id === 'fs') { toggleFullscreen(); return; }
   if (id === 'exp') { lobbyExport(); return; }
   if (id === 'imp') { lobbyImport(); return; }
   if (id === 'menu') { if (S) writeSlot(curSlot); screen = 'lobby'; return; }
@@ -4017,6 +4018,50 @@ function drawRotateScreen() {
   txt(t('rotateSub'), W / 2, 308, 17, '#e0f2fe', 'center', '700');
   txt('📱 ➜ 📱', W / 2, 356, 30, '#fff', 'center');
 }
+var fsWanted = false;
+function isFullscreen() {
+  return !!(document.fullscreenElement || document.webkitFullscreenElement);
+}
+function fsSupported() {
+  var el = document.documentElement;
+  return !!(el && (el.requestFullscreen || el.webkitRequestFullscreen));
+}
+function enterFullscreen() {
+  fsWanted = true;
+  if (isFullscreen() || isStandalone()) { tryOrientationLock(); return; }
+  try {
+    var el = document.documentElement, p = null;
+    if (el.requestFullscreen) {
+      try { p = el.requestFullscreen({ navigationUI: 'hide' }); }
+      catch (e1) { p = el.requestFullscreen(); }
+    } else if (el.webkitRequestFullscreen) {
+      el.webkitRequestFullscreen();
+    }
+    if (p && p.then) p.then(function () { tryOrientationLock(); resize(); },
+                            function () {});
+    else setTimeout(function () { tryOrientationLock(); resize(); }, 60);
+  } catch (e) {}
+}
+function exitFullscreen() {
+  fsWanted = false;
+  try {
+    if (document.exitFullscreen) {
+      var p = document.exitFullscreen();
+      if (p && p.catch) p.catch(function () {});
+    } else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+  } catch (e) {}
+  setTimeout(resize, 60);
+}
+function toggleFullscreen() {
+  if (isFullscreen()) exitFullscreen(); else enterFullscreen();
+}
+['fullscreenchange', 'webkitfullscreenchange'].forEach(function (ev) {
+  if (!document.addEventListener) return;
+  document.addEventListener(ev, function () {
+    resize(); setTimeout(resize, 80); setTimeout(resize, 300);
+    if (isFullscreen()) tryOrientationLock();
+  });
+});
 function tryOrientationLock() {
   try {
     if (window.screen && window.screen.orientation && window.screen.orientation.lock &&
@@ -4063,12 +4108,14 @@ function drawLobbyLand() {
       txt(t('play'), 660, y + 40, 15, '#7be495', 'center', '800');
     }
   }
-  drawBtn('exp', 380, 326, 118, 52, '⬆ ' + t('export_'), { bg: '#2c557f', size: 13 });
-  drawBtn('imp', 504, 326, 118, 52, '⬇ ' + t('import_'), { bg: '#2c557f', size: 13 });
-  drawBtn('gfx', 628, 326, 116, 52,
+  drawBtn('exp', 380, 326, 104, 52, '⬆ ' + t('export_'), { bg: '#2c557f', size: 13 });
+  drawBtn('imp', 488, 326, 104, 52, '⬇ ' + t('import_'), { bg: '#2c557f', size: 13 });
+  drawBtn('gfx', 596, 326, 92, 52,
           '⚙ ' + t('gfx') + '\n' + t(settings.gfx === 'low' ? 'gfxLow'
                                      : settings.gfx === 'high' ? 'gfxHigh' : 'gfxAuto'),
           { bg: '#2c557f', size: 12 });
+  drawBtn('fs', 692, 326, 52, 52, '⛶',
+          { bg: isFullscreen() ? '#1d8a4e' : '#2c557f', size: 22 });
 }
 function drawLobby() {
   if (LAND) { drawLobbyLand(); return; }
@@ -4246,10 +4293,12 @@ function drawPlay() {
   ctx.fillStyle = 'rgba(255,217,77,.55)'; ctx.fillRect(10, 46.4, W - 20, 1.6);
   txt('📅 ' + t('day') + ' ' + S.day, 10, 24, 15, '#fff', 'left', '800');
   txt('👑 ' + t('rank' + D.rank), 118, 24, 13, '#ffd94d', 'left', '700');
-  drawBtn('pause', W - 152, 0, 48, 48, S.paused ? '▶' : '⏸',
+  drawBtn('pause', W - 204, 0, 48, 48, S.paused ? '▶' : '⏸',
           { bg: S.paused ? '#b57708' : '#1d5f7a', size: 16 });
-  drawBtn('speed', W - 100, 0, 48, 48, '⏩' + S.speed + 'x', { bg: '#1d5f7a', size: 13 });
-  drawBtn('menu', W - 48, 0, 48, 48, '🏠', { bg: '#1d5f7a', size: 16 });
+  drawBtn('speed', W - 152, 0, 48, 48, '⏩' + S.speed + 'x', { bg: '#1d5f7a', size: 13 });
+  drawBtn('menu', W - 100, 0, 48, 48, '🏠', { bg: '#1d5f7a', size: 16 });
+  drawBtn('fs', W - 48, 0, 48, 48, '⛶',
+          { bg: isFullscreen() ? '#1d8a4e' : '#1d5f7a', size: 20 });
   var chips = [
     ['💰', fmt(S.money), S.money < 0 ? '#ff9a8a' : '#fff'],
     ['👥', '' + D.pop, '#fff'],
@@ -4573,6 +4622,11 @@ try {
     get utilView() { return utilView; }, set utilView(v) { utilView = v; },
     get utilInfo() { return utilInfo; }, buildUtility: buildUtility,
     dispatch: dispatch, setGfx: setGfx, DAY_MS: DAY_MS, facingDir: facingDir,
+    toggleFullscreen: toggleFullscreen, enterFullscreen: enterFullscreen,
+    exitFullscreen: exitFullscreen, isFullscreen: isFullscreen,
+    fsInfo: function () { return { supported: fsSupported(),
+      fullscreen: isFullscreen(), wanted: fsWanted,
+      standalone: isStandalone() }; },
     perfInfo: function () { return { mode: settings.gfx, level: GFX.level,
       fps: GFX.fps, dprCap: GFX.dprCap, fpsCap: GFX.fpsCap,
       particles: GFX.particles, carCap: GFX.carCap, pedCap: GFX.pedCap,
