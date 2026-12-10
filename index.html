@@ -28,14 +28,14 @@
 <script>
 'use strict';
 /* ============================================================
-   KOTA NUSA 3D — CITY BUILDER  v1.1
+   KOTA NUSA 3D — CITY BUILDER  v1.2
    Nusa Creative Network. Standalone 3D edition: full WebGL city
    (orbit camera, volumetric buildings, shadows, living streets)
    with the same city-builder mechanics as the 2.5D edition, but
    its OWN save slots and NCITY3D1- save codes. Single file,
    no libraries, works offline as a PWA.
    ============================================================ */
-var VERSION = 'v1.1';
+var VERSION = 'v1.2';
 var CACHE_TAG = 'kotanusa3d-v2';
 var W = 420, H = 760;              /* logical resolution */
 var GRID = 20;  /* 20x20 sejak v1.1; save 16x16 dimigrasikan ke tengah */                     /* 16 x 16 tiles (v1.0/v1.1 saves: 12x12, migrated) */
@@ -51,7 +51,7 @@ var STR = {
   id: {
     title: 'KOTA NUSA', sub: '3D City Builder', play: '▶ Main', cont: '▶ Lanjut',
     newGame: 'Game Baru', slot: 'Slot', empty: 'Kosong', day: 'Hari', howto: '❓ Cara Main',
-    code: '💾 Kode Save', export_: 'Ekspor', import_: 'Impor', del: 'Hapus', installBtn: '📲 Install Aplikasi', season0: '🌸 Semi', season1: '☀️ Panas', season2: '🍂 Gugur', season3: '❄️ Salju', dis_quake: '⚠️ GEMPA! Warga panik!', dis_fire: '🔥 KEBAKARAN! Warga panik!', dis_flood: '🌊 BANJIR! Warga mengungsi!', dis_storm: '⛈️ BADAI! Warga berlindung!', dis_over: '✅ Bencana lewat, warga lega. Perbaiki yang rusak ya!',
+    code: '💾 Kode Save', export_: 'Ekspor', import_: 'Impor', del: 'Hapus', installBtn: '📲 Install Aplikasi', season0: '🌸 Semi', season1: '☀️ Panas', season2: '🍂 Gugur', season3: '❄️ Salju', phaseMorning: '🌅 Pagi', phaseMidday: '☀️ Siang', phaseAfternoon: '🌇 Sore', phaseNight: '🌙 Malam', buildOpen: '🔨 Bangun', sheetHint: 'Pilih bangunan, lalu ketuk petak di kota', dis_quake: '⚠️ GEMPA! Warga panik!', dis_fire: '🔥 KEBAKARAN! Warga panik!', dis_flood: '🌊 BANJIR! Warga mengungsi!', dis_storm: '⛈️ BADAI! Warga berlindung!', dis_over: '✅ Bencana lewat, warga lega. Perbaiki yang rusak ya!',
     mayor: 'Walikota', money: 'Uang', pop: 'Warga', power: 'Listrik', water: 'Air', happy: 'Senang',
     build: 'BANGUN', inspect: 'Info', demolish: 'Bongkar', repair: 'Perbaiki',
     cost: 'Biaya', upkeep: 'Operasional', perDay: '/hari', need: 'Butuh', produces: 'Hasil',
@@ -92,7 +92,7 @@ var STR = {
   en: {
     title: 'KOTA NUSA', sub: '3D City Builder', play: '▶ Play', cont: '▶ Continue',
     newGame: 'New Game', slot: 'Slot', empty: 'Empty', day: 'Day', howto: '❓ How to Play',
-    code: '💾 Save Code', export_: 'Export', import_: 'Import', del: 'Delete', installBtn: '📲 Install App', season0: '🌸 Spring', season1: '☀️ Summer', season2: '🍂 Autumn', season3: '❄️ Winter', dis_quake: '⚠️ EARTHQUAKE! Citizens panic!', dis_fire: '🔥 FIRE! Citizens panic!', dis_flood: '🌊 FLOOD! Citizens evacuate!', dis_storm: '⛈️ STORM! Citizens take shelter!', dis_over: '✅ Disaster over, citizens relieved. Repair the damage!',
+    code: '💾 Save Code', export_: 'Export', import_: 'Import', del: 'Delete', installBtn: '📲 Install App', season0: '🌸 Spring', season1: '☀️ Summer', season2: '🍂 Autumn', season3: '❄️ Winter', phaseMorning: '🌅 Morning', phaseMidday: '☀️ Midday', phaseAfternoon: '🌇 Afternoon', phaseNight: '🌙 Night', buildOpen: '🔨 Build', sheetHint: 'Pick a building, then tap a tile in the city', dis_quake: '⚠️ EARTHQUAKE! Citizens panic!', dis_fire: '🔥 FIRE! Citizens panic!', dis_flood: '🌊 FLOOD! Citizens evacuate!', dis_storm: '⛈️ STORM! Citizens take shelter!', dis_over: '✅ Disaster over, citizens relieved. Repair the damage!',
     mayor: 'Mayor', money: 'Money', pop: 'People', power: 'Power', water: 'Water', happy: 'Happy',
     build: 'BUILD', inspect: 'Info', demolish: 'Demolish', repair: 'Repair',
     cost: 'Cost', upkeep: 'Upkeep', perDay: '/day', need: 'Needs', produces: 'Makes',
@@ -461,7 +461,7 @@ function recompute() {
   return d;
 }
 var D = null; /* cached derived stats */
-function refresh() { D = recompute(); return D; }
+function refresh() { syncSeason(); D = recompute(); return D; }
 
 function placeBuilding(idx, type) {
   if (!S || idx < 0 || idx >= GRID * GRID) return false;
@@ -499,10 +499,36 @@ function repair(idx) {
 }
 
 /* One day passes: taxes + shop income in, upkeep out, missions, events. */
-function seasonOf(day) { return Math.floor(((day || 1) - 1) / 7) % 4; }
+/* ---- jam real time & musim nyata (v1.2, permintaan Niccolò) ----
+   Langit mengikuti jam lokal pemain (pagi/siang/sore/malam nyata);
+   musim berganti tiap 7 hari NYATA, dihitung dari tanggal lokal
+   sehingga tetap berjalan walau game ditutup. Ekonomi TIDAK ikut
+   melambat: ritme hari permainan (DAY_MS) tetap seperti v1.1. */
+var clockOverride = null;  /* hanya untuk uji: ms epoch, atau null = jam asli */
+function nowMs() { return clockOverride != null ? clockOverride : Date.now(); }
+function seasonNow(ms) {
+  var d = new Date(ms == null ? nowMs() : ms);
+  var days = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
+  return ((Math.floor(days / 7) % 4) + 4) % 4;
+}
+function seasonOf(ms) { return seasonNow(ms); }  /* alias lama, kini berbasis tanggal nyata */
+function syncSeason() { if (S) S.season = seasonNow(); }
+function clockParts() {
+  var d = new Date(nowMs());
+  return { h: d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600,
+           hh: d.getHours(), mm: d.getMinutes() };
+}
+function clockText() {
+  var p = clockParts();
+  return (p.hh < 10 ? '0' : '') + p.hh + ':' + (p.mm < 10 ? '0' : '') + p.mm;
+}
+function phaseKey(h) {
+  return h < 5 ? 'phaseNight' : h < 10.5 ? 'phaseMorning'
+       : h < 15.5 ? 'phaseMidday' : h < 19 ? 'phaseAfternoon' : 'phaseNight';
+}
 function dayTick() {
   if (!S) return;
-  S.day++; S.season = seasonOf(S.day);
+  S.day++; syncSeason();
   refresh();
   var income = Math.round(D.pop * 12) + D.shopIncome;
   var expense = D.upkeep;
@@ -566,7 +592,7 @@ function newGame(slot) {
   var nm = '';
   try { nm = prompt(t('namePrompt'), 'Walikota') || ''; } catch (e) {}
   S = defaultState(nm.trim() || 'Walikota');
-  curSlot = slot; selTool = 'inspect'; selCell = -1; palPage = 0; evModal = null;
+  curSlot = slot; selTool = 'inspect'; selCell = -1; palPage = 0; evModal = null; palOpen = false; ghostIdx = -1;
   resetLife(); camHome();
   refresh(); writeSlot(slot);
   screen = 'play';
@@ -577,7 +603,7 @@ function startPlay(slot) {
   var saved = readSlot(slot);
   if (saved) {
     S = Object.assign(defaultState(saved.name), saved);
-    curSlot = slot; selTool = 'inspect'; selCell = -1; evModal = null;
+    curSlot = slot; selTool = 'inspect'; selCell = -1; evModal = null; palOpen = false; ghostIdx = -1;
     resetLife(); camHome();
     refresh(); screen = 'play';
   } else newGame(slot);
@@ -590,12 +616,19 @@ var glcv = document.getElementById('gl');
 var view = { scale: 1, offX: 0, offY: 0, dpr: 1 };
 function resize() {
   var dpr = Math.min(2, window.devicePixelRatio || 1);
-  var cw = window.innerWidth, ch = window.innerHeight;
-  [cv, glcv].forEach(function (c) { c.width = Math.round(cw * dpr); c.height = Math.round(ch * dpr); });
+  var vv = window.visualViewport;
+  var cw = vv ? vv.width : window.innerWidth;
+  var ch = vv ? vv.height : window.innerHeight;
+  [cv, glcv].forEach(function (c) {
+    c.width = Math.round(cw * dpr); c.height = Math.round(ch * dpr);
+    c.style.width = cw + 'px'; c.style.height = ch + 'px';
+  });
   var s = Math.min(cw / W, ch / H);
   view = { scale: s, offX: (cw - W * s) / 2, offY: (ch - H * s) / 2, dpr: dpr };
 }
-window.addEventListener('resize', resize); resize();
+window.addEventListener('resize', resize);
+if (window.visualViewport) window.visualViewport.addEventListener('resize', resize);
+resize();
 function toLogical(cx, cy) {
   var r = cv.getBoundingClientRect();
   return { x: (cx - r.left - view.offX) / view.scale, y: (cy - r.top - view.offY) / view.scale };
@@ -652,6 +685,9 @@ function hitBtn(x, y) {
   return null;
 }
 
+/* palet bangun: bottom sheet tersembunyi, dibuka tombol Bangun (v1.2) */
+var palOpen = false, ghostIdx = -1;
+var SHEET_Y = 436;  /* tepi atas sheet; VP kota menyusut sampai sini saat terbuka */
 /* ---------------- orbit camera ---------------- */
 function camHome() { cam3.tx = 10; cam3.tz = 10; cam3.yaw = -0.72; cam3.pitch = 0.88; cam3.dist = 23; }
 function clampCam() {
@@ -722,6 +758,7 @@ function handleTap(lx, ly) {
   audioInit();
   var id = hitBtn(lx, ly);
   if (id) { dispatch(id); return; }
+  if (screen === 'play' && palOpen && ly < SHEET_Y) { palOpen = false; return; }
   if (screen === 'play' && !evModal && ly >= VP.y && ly <= VP.y + VP.h) {
     var idx = screenToCell(lx, ly);
     if (idx >= 0) gridTap(idx);
@@ -756,7 +793,9 @@ function dispatch(id) {
   if (id === 'zin') { cam3.dist *= 0.8; clampCam(); return; }
   if (id === 'zout') { cam3.dist *= 1.25; clampCam(); return; }
   if (id === 'zhome') { camHome(); return; }
-  if (p[0] === 'tool') { selTool = p[1]; if (selTool !== 'inspect') selCell = -1; return; }
+  if (id === 'build:open' || id === 'build:open2') { palOpen = true; return; }
+  if (id === 'build:close') { palOpen = false; return; }
+  if (p[0] === 'tool') { selTool = p[1]; if (selTool !== 'inspect') selCell = -1; palOpen = false; return; }
   if (p[0] === 'page') { palPage = Math.max(0, Math.min(Math.ceil(TOOLS.length / 8) - 1, palPage + parseInt(p[1], 10))); return; }
   if (id === 'act:demolish') { if (selCell >= 0) { demolish(selCell); toast(t('demolished')); } return; }
   if (id === 'act:repair') { if (selCell >= 0) repair(selCell); return; }
@@ -805,6 +844,7 @@ function bindInput() {
     }
     var p = pos(e, 0);
     var inCity = screen === 'play' && !evModal && p.y >= VP.y && p.y <= VP.y + VP.h;
+    if (inCity && !hitBtn(p.x, p.y)) ghostIdx = screenToCell(p.x, p.y);
     gest = { mode: 'tap', sx: p.x, sy: p.y, lx: p.x, ly: p.y, canOrbit: inCity && !hitBtn(p.x, p.y),
              right: e.button === 2 };
   }
@@ -821,6 +861,8 @@ function bindInput() {
       return;
     }
     var p = pos(e, 0);
+    if (gest.mode === 'tap' && gest.canOrbit && screen === 'play' && !palOpen)
+      ghostIdx = screenToCell(p.x, p.y);
     if (gest.mode === 'tap' && gest.canOrbit && Math.hypot(p.x - gest.sx, p.y - gest.sy) > 9)
       gest.mode = gest.right ? 'pan' : 'orbit';
     if (gest.mode === 'orbit') {
@@ -2093,10 +2135,11 @@ function buildBuilding3D(a, cell, gx, gy) {
 }
 var GRASS3 = ['#7cc464', '#84cc6c', '#79c05e', '#8bd374'];
 var PARK3 = ['#4f9c40', '#55a546', '#4a9440'];
-/* ---- lingkungan hidup: siklus siang-malam halus (visual saja) ----
-   envClock maju hanya saat tidak pause; siklus penuh 150 detik:
-   siang -> senja -> malam (lampu+jendela menyala, bintang) -> fajar.
-   Malam tidak terlalu gelap supaya tetap enak membangun. */
+/* ---- lingkungan hidup: langit mengikuti JAM NYATA pemain (v1.2) ----
+   Fajar 05.00-07.00, siang penuh 07.00-17.00, senja 17.00-19.30,
+   malam 19.30-05.00 (lampu+jendela menyala, bintang). Transisi halus
+   mengikuti waktu asli, bukan siklus cepat. envClock tetap berjalan
+   hanya untuk animasi (lampu lalu lintas, partikel, kendaraan). */
 var envClock = 30000, NIGHTF = 0, SEASON = 0;
 var TREE_COLS = [  /* semi, panas, gugur, salju */
   ['#3fae5a', '#57c46e', '#2e9e4f'], ['#2e8b47', '#35934c', '#3fa657'],
@@ -2107,11 +2150,13 @@ var GRASS_SEASON = [
   ['#a8a860', '#b5b06a', '#9c9c54', '#bcb878'], ['#eef4f6', '#e6eef2', '#f4f8fa', '#e0eaee']
 ];
 function envPhase() {
-  var t = (envClock % 150000) / 150000;
-  var night = 0;
-  if (t > 0.55 && t <= 0.68) night = (t - 0.55) / 0.13;
-  else if (t > 0.68 && t <= 0.92) night = 1;
-  else if (t > 0.92) night = 1 - (t - 0.92) / 0.08;
+  var h = clockParts().h;
+  var t = h / 24;
+  var night;
+  if (h >= 19.5 || h < 5) night = 1;
+  else if (h < 7) night = 1 - (h - 5) / 2;
+  else if (h <= 17) night = 0;
+  else night = (h - 17) / 2.5;
   night = night * night * (3 - 2 * night);
   NIGHTF = night;
   var dusk = Math.max(0, 1 - Math.abs(night - 0.5) * 2.4);
@@ -2156,7 +2201,7 @@ function buildStatic(grid) {
   for (var pi = 0; pi < 44; pi++) {
     var pa = pi / 44 * Math.PI * 2, pr2 = 11.1 + tileHash(pi, 77) * 0.5;
     var px = 10 + Math.cos(pa) * pr2, pz = 10 + Math.sin(pa) * pr2;
-    if (tileHash(pi, 31) < 0.75) gtree(a, px, pz, 0.8 + tileHash(pi, 55) * 0.5, pi);
+    if (tileHash(pi, 31) < 0.3) gtree(a, px, pz, 0.7 + tileHash(pi, 55) * 0.4, pi);
   }
   function cellG(x, y) {
     return (x < 0 || y < 0 || x >= GRID || y >= GRID) ? null : grid[y * GRID + x];
@@ -2196,23 +2241,28 @@ function buildStatic(grid) {
     } else {
       flatQuad(a, cx, 0.012, cz, 0.98, 0.98, col(GRASS_SEASON[SEASON][(hh * 4) | 0]));
       if (!cell) {
-        /* alam petak kosong: pohon bervariasi/semak/bunga — hilang
-           otomatis begitu petak dibangun (buffer statis dibangun ulang) */
+        /* alam petak kosong: pohon JARANG & berkelompok rumpun kecil
+           (v1.2, permintaan Niccolò — map jangan penuh pohon).
+           Sekitar jalan/bangunan bersih; kebanyakan rumput bersih
+           supaya petak bangun gampang dipilih. Taman tetap rimbun. */
         var ox = (tileHash(gx + 40, gy + 9) - 0.5) * 0.44, oz = (tileHash(gx + 3, gy + 51) - 0.5) * 0.44;
-        var sc = 0.65 + tileHash(gx + 71, gy + 13) * 0.55;
-        if (hh < 0.16) gtree(a, cx + ox, cz + oz, sc, gx + gy);
-        else if (hh < 0.24) {  /* pinus */
+        var sc = 0.6 + tileHash(gx + 71, gy + 13) * 0.45;
+        var nearCity = cellG(gx + 1, gy) || cellG(gx - 1, gy) || cellG(gx, gy + 1) || cellG(gx, gy - 1);
+        var grove = tileHash(((gx / 4) | 0) + 31, ((gy / 4) | 0) + 17) < 0.22;
+        var treeP = nearCity ? 0 : grove ? 0.3 : 0.015;
+        if (hh < treeP * 0.55) gtree(a, cx + ox, cz + oz, sc, gx + gy);
+        else if (hh < treeP * 0.8) {  /* pinus */
           gcyl(a, cx + ox, 0.16 * sc, cz + oz, 0.045 * sc, 0.32 * sc, col('#6d4c2f'), 6);
           gcone(a, cx + ox, 0.28 * sc, cz + oz, 0.3 * sc, 0.85 * sc, col(SEASON === 3 ? '#7fa89c' : SEASON === 2 ? '#b56a2e' : '#1f6e43'), 8);
           gcone(a, cx + ox, 0.62 * sc, cz + oz, 0.21 * sc, 0.6 * sc, col('#27824f'), 8);
-        } else if (hh < 0.3) {  /* pohon berbunga */
+        } else if (hh < treeP) {  /* pohon berbunga */
           gcyl(a, cx + ox, 0.2 * sc, cz + oz, 0.05 * sc, 0.4 * sc, col('#7a5a3a'), 6);
           gsphere(a, cx + ox, 0.62 * sc, cz + oz, 0.3 * sc, col('#e88bb8'), 0.9);
           gsphere(a, cx + ox + 0.16 * sc, 0.48 * sc, cz + oz + 0.08 * sc, 0.19 * sc, col('#f2a9c9'), 0.9);
-        } else if (hh < 0.38) {  /* semak */
+        } else if (!nearCity && hh < treeP + (grove ? 0.08 : 0.02)) {  /* semak */
           gsphere(a, cx + ox, 0.13, cz + oz, 0.18, col(TREE_COLS[SEASON][0]), 0.72);
           gsphere(a, cx + ox + 0.17, 0.1, cz + oz + 0.1, 0.13, col('#55b45c'), 0.72);
-        } else if (hh < 0.48) {  /* bunga + rumput */
+        } else if (hh < treeP + (grove ? 0.14 : 0.05)) {  /* bunga + rumput */
           ['#ffd94d', '#ff9ecb', '#ffffff'].forEach(function (fc, fi) {
             gsphere(a, cx + ox + (fi - 1) * 0.16, 0.06, cz + oz + (fi % 2) * 0.13, 0.055, col(fc), 0.7);
           });
@@ -2582,10 +2632,10 @@ function initGL() {
     ' vec3 L = normalize(vec3(0.45,0.85,0.35));' +
     ' float dif = max(dot(normalize(n), L), 0.0);' +
     ' vc = c * uTint * (0.58 + 0.52 * dif); } }';
-  var fs = 'precision mediump float; varying vec3 vc; varying float vd; uniform vec3 uFog;' +
+  var fs = 'precision mediump float; varying vec3 vc; varying float vd; uniform vec3 uFog; uniform float uAlpha;' +
     'void main(){ float f = smoothstep(34.0, 85.0, vd);' +
     ' vec3 col = mix(vc, uFog, f * 0.75);' +
-    ' gl_FragColor = vec4(col, 1.0); }';
+    ' gl_FragColor = vec4(col, uAlpha); }';
   function sh(type, src) {
     var s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
     return s;
@@ -2596,7 +2646,7 @@ function initGL() {
   gl.linkProgram(glProg);
   if (!gl.getProgramParameter(glProg, gl.LINK_STATUS)) { gl = null; return; }
   gl.useProgram(glProg);
-  bufStatic = gl.createBuffer(); bufDyn = gl.createBuffer();
+  bufStatic = gl.createBuffer(); bufDyn = gl.createBuffer(); bufGhost = gl.createBuffer();
   gl.enable(gl.DEPTH_TEST);
 }
 function bindBuf(buf, data, dynamic) {
@@ -2610,6 +2660,25 @@ function bindBuf(buf, data, dynamic) {
   });
   return data.length / 9;
 }
+var bufGhost = null;
+function ghostValid(idx) {
+  if (!S || idx < 0) return false;
+  if (selTool === 'inspect') return true;
+  if (selTool === 'demolish') return !!S.grid[idx];
+  return !S.grid[idx] && S.money >= BDEF[selTool].cost;
+}
+function buildGhost() {
+  if (ghostIdx < 0 || ghostIdx >= GRID * GRID) return null;
+  var gx = ghostIdx % GRID, gy = (ghostIdx / GRID) | 0;
+  var a = [], ok = ghostValid(ghostIdx);
+  var c = col(ok ? '#2fe08a' : '#ff5544');
+  flatQuad(a, gx + 0.5, 0.03, gy + 0.5, 0.96, 0.96, c);
+  if (selTool !== 'inspect' && selTool !== 'demolish' && selTool !== 'road' && selTool !== 'park') {
+    var hh = BHEIGHT[selTool] || 0.8;
+    gbox(a, gx + 0.5, hh / 2, gy + 0.5, 0.8, hh, 0.8, c, 0);
+  }
+  return new Float32Array(a);
+}
 function renderGL(now) {
   if (!gl) return;
   var rect = glRect();
@@ -2621,7 +2690,7 @@ function renderGL(now) {
   gl.clearColor(0, 0, 0, 0);
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   var grid = screen === 'play' && S ? S.grid : demoGrid;
-  SEASON = (screen === 'play' && S) ? (S.season || 0) : Math.floor(envClock / 45000) % 4;
+  SEASON = seasonNow();  /* musim nyata 7 hari, sama di menu & gameplay */
   var sig = (screen === 'play' ? 'p' : 'd') + (NIGHTF > 0.5 ? 'N' : 'D') + SEASON + grid.map(function (c) {
     return c ? c.t[0] + c.t[1] + (c.broken ? '!' : '') + (c.on ? '+' : '-') + (c.construct ? 'c' + Math.floor((c.buildT || 0) / c.construct * 16) : '') : '.';
   }).join('');
@@ -2641,6 +2710,7 @@ function renderGL(now) {
     tint = [1.5, 1.5, 1.65];
   gl.uniform3fv(gl.getUniformLocation(glProg, 'uTint'), tint);
   gl.uniform3fv(gl.getUniformLocation(glProg, 'uFog'), env.fog);
+  gl.uniform1f(gl.getUniformLocation(glProg, 'uAlpha'), 1);
   gl.bindBuffer(gl.ARRAY_BUFFER, bufStatic);
   var stride = 36;
   [['p', 0], ['n', 12], ['c', 24]].forEach(function (at) {
@@ -2652,6 +2722,16 @@ function renderGL(now) {
   var dyn = buildDynamic(now);
   var dn = bindBuf(bufDyn, dyn, true);
   gl.drawArrays(gl.TRIANGLES, 0, dn);
+  /* pratinjau ghost petak tujuan: semi-transparan, hijau valid / merah tidak */
+  var ghost = (screen === 'play' && S && !palOpen) ? buildGhost() : null;
+  if (ghost && ghost.length) {
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.uniform1f(gl.getUniformLocation(glProg, 'uAlpha'), 0.45);
+    var gn = bindBuf(bufGhost, ghost, true);
+    gl.drawArrays(gl.TRIANGLES, 0, gn);
+    gl.uniform1f(gl.getUniformLocation(glProg, 'uAlpha'), 1);
+    gl.disable(gl.BLEND);
+  }
   gl.disable(gl.SCISSOR_TEST);
 }
 
@@ -2745,6 +2825,10 @@ function drawLobby() {
   txt('🏙️ ' + t('title'), W / 2, 96, 34, '#ffd94d', 'center', '900');
   txt(t('sub') + ' • ' + VERSION, W / 2, 130, 15, '#cfe9ff', 'center', '700');
   txt('Nusa Creative Network', W / 2, 156, 12, '#9fc6dd', 'center');
+  ctx.fillStyle = 'rgba(11,50,70,.85)'; rr(W / 2 - 132, 258, 264, 34, 17); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.lineWidth = 1; rr(W / 2 - 132, 258, 264, 34, 17); ctx.stroke();
+  txt('🕐 ' + clockText() + ' • ' + t(phaseKey(clockParts().h)) + ' • ' + t('season' + seasonNow()),
+      W / 2, 276, 14, '#fff', 'center', '800');
   ctx.fillStyle = 'rgba(6,30,42,.18)'; rr(20, 302.5, W - 40, 58, 12); ctx.fill();
   ctx.fillStyle = 'rgba(255,255,255,.92)'; rr(20, 300, W - 40, 58, 12); ctx.fill();
   ctx.strokeStyle = 'rgba(35,64,79,.25)'; ctx.lineWidth = 1; rr(20, 300, W - 40, 58, 12); ctx.stroke();
@@ -2922,18 +3006,20 @@ function drawPlay() {
   ctx.fillStyle = 'rgba(11,50,70,.88)'; rr(6, VP.y + 6, 104, 32, 10); ctx.fill();
   ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.lineWidth = 1; rr(6, VP.y + 6, 104, 32, 10); ctx.stroke();
   txt(t('season' + (S.season || 0)), 58, VP.y + 23, 14, '#fff', 'center', '800');
+  ctx.fillStyle = 'rgba(11,50,70,.88)'; rr(114, VP.y + 6, 132, 32, 10); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.lineWidth = 1; rr(114, VP.y + 6, 132, 32, 10); ctx.stroke();
+  txt('🕐 ' + clockText() + ' • ' + t(phaseKey(clockParts().h)), 180, VP.y + 23, 14, '#fff', 'center', '800');
   if (life.disaster) {
-    ctx.fillStyle = 'rgba(160,30,30,.94)'; rr(W / 2 - 130, VP.y + 6, 260, 34, 10); ctx.fill();
-    txt(t('dis_' + life.disaster.type), W / 2, VP.y + 24, 15, '#fff', 'center', '900');
+    ctx.fillStyle = 'rgba(160,30,30,.94)'; rr(W / 2 - 130, VP.y + 44, 260, 34, 10); ctx.fill();
+    txt(t('dis_' + life.disaster.type), W / 2, VP.y + 62, 15, '#fff', 'center', '900');
   }
   drawBtn('zin', W - 56, VP.y + 8, 48, 48, '＋', { bg: 'rgba(29,95,122,.92)', size: 22 });
   drawBtn('zout', W - 56, VP.y + 62, 48, 48, '−', { bg: 'rgba(29,95,122,.92)', size: 24 });
   drawBtn('zhome', W - 56, VP.y + 116, 48, 48, '⌂', { bg: 'rgba(29,95,122,.92)', size: 20 });
   drawBtn('music', W - 56, VP.y + 170, 48, 48, settings.music ? '🎵' : '🚫',
           { bg: settings.music ? 'rgba(29,138,78,.92)' : 'rgba(90,106,114,.92)', size: 18 });
-  drawInfoPanel();
-  drawPalette();
-  drawToolbar();
+  drawGhostOutline();
+  if (palOpen) drawSheet(); else { drawToolbar(); drawBuildBar(); }
   if (evModal) drawModal();
   if (toastMsg && Date.now() < toastUntil) {
     ctx.fillStyle = 'rgba(6,30,42,.25)'; rr(30, 302.5, W - 60, 40, 12); ctx.fill();
@@ -2944,10 +3030,105 @@ function drawPlay() {
   if (S.paused) txt('⏸ ' + t('paused'), W / 2, VP.y + VP.h - 18, 16, '#a11', 'center', '900');
 }
 
+/* ---- bottom sheet palet bangun (v1.2): tersembunyi, muat penuh ---- */
+function infoLines() {
+  if (selTool === 'inspect') {
+    if (selCell >= 0 && S.grid[selCell]) {
+      var cell = S.grid[selCell], def = BDEF[cell.t];
+      var stat = cell.broken ? '🔧 ' + t('broken') : cell.on ? '✅ ' + t('okStat') :
+        (cell.why === 'road' ? '🛣 ' + t('noRoad') : cell.why === 'power' ? '⚡ ' + t('noPower') : cell.why === 'water' ? '💧 ' + t('noWater') : t('inactive'));
+      return [toolIcon(cell.t) + ' ' + t('b_' + cell.t) + ' — ' + stat,
+              t('upkeep') + ' ' + fmt(def.upkeep) + t('perDay') + (def.pop ? ' • 👥 ' + def.pop : '') + (def.jobs ? ' • 💼 ' + def.jobs : '')];
+    }
+    return ['🔍 ' + t('inspect') + ': ' + t('guide1'),
+            '💰 ' + fmt(S.lastIncome) + ' / ' + '📉 ' + fmt(S.lastExpense) + ' ' + t('perDay')];
+  }
+  if (selTool === 'demolish')
+    return ['🧨 ' + t('demolish') + ' — ' + (LANG === 'id' ? 'ketuk bangunan untuk membongkarnya.' : 'tap a building to demolish it.')];
+  var d2 = BDEF[selTool];
+  var bits = [t('cost') + ' ' + fmt(d2.cost), t('upkeep') + ' ' + fmt(d2.upkeep) + t('perDay')];
+  if (d2.pow > 0) bits.push('⚡ +' + d2.pow); if (d2.pow < 0) bits.push('⚡ ' + d2.pow);
+  if (d2.wat > 0) bits.push('💧 +' + d2.wat); if (d2.wat < 0) bits.push('💧 ' + d2.wat);
+  if (d2.pop) bits.push('👥 +' + d2.pop); if (d2.jobs) bits.push('💼 ' + d2.jobs);
+  return [toolIcon(selTool) + ' ' + t('b_' + selTool), bits.join(' • ')];
+}
+function drawSheet() {
+  ctx.fillStyle = 'rgba(4,24,36,.45)'; ctx.fillRect(0, VP.y, W, SHEET_Y - VP.y);
+  ctx.fillStyle = 'rgba(11,50,70,.97)';
+  ctx.beginPath();
+  ctx.moveTo(0, H); ctx.lineTo(0, SHEET_Y + 18);
+  ctx.quadraticCurveTo(0, SHEET_Y, 18, SHEET_Y);
+  ctx.lineTo(W - 18, SHEET_Y); ctx.quadraticCurveTo(W, SHEET_Y, W, SHEET_Y + 18);
+  ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,217,77,.5)'; ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.moveTo(18, SHEET_Y + 1); ctx.lineTo(W - 18, SHEET_Y + 1); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,.35)'; rr(W / 2 - 26, SHEET_Y + 8, 52, 5, 2.5); ctx.fill();
+  txt(t('buildOpen'), 16, SHEET_Y + 34, 19, '#ffd94d', 'left', '900');
+  drawBtn('build:close', W - 60, SHEET_Y + 10, 48, 48, '✕', { bg: '#8c3a34', size: 18 });
+  /* bar info bangunan terpilih di dalam sheet */
+  ctx.fillStyle = 'rgba(255,255,255,.10)'; rr(12, SHEET_Y + 62, W - 24, 54, 12); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 1; rr(12, SHEET_Y + 62, W - 24, 54, 12); ctx.stroke();
+  infoLines().forEach(function (ln, i) {
+    txt(ln, 22, SHEET_Y + 80 + i * 22, 13, '#fff', 'left', i ? '600' : '800');
+  });
+  if (selTool === 'inspect' && selCell >= 0 && S.grid[selCell]) {
+    if (S.grid[selCell].broken) drawBtn('act:repair', 296, SHEET_Y + 65, 112, 48, '🔧 Rp 1.000', { bg: '#b57708', size: 13 });
+    else drawBtn('act:demolish', 296, SHEET_Y + 65, 112, 48, '🧨 ' + t('demolish'), { bg: '#8c3a34', size: 12 });
+  }
+  /* grid palet 4x2 + panah halaman, semua di dalam sheet */
+  var per = 8, pages = Math.ceil(TOOLS.length / per), start = palPage * per;
+  var gy0 = SHEET_Y + 124;
+  for (var i = 0; i < per; i++) {
+    var id = TOOLS[start + i]; if (!id) break;
+    var colI = i % 4, row = (i / 4) | 0;
+    var x = 52 + colI * 79, y = gy0 + row * 70;
+    var afford = id !== 'inspect' && id !== 'demolish' ? S.money >= BDEF[id].cost : true;
+    drawBtn('tool:' + id, x, y, 75, 66,
+      toolLabel(id) + (id !== 'inspect' && id !== 'demolish' ? '\n' + fmt(BDEF[id].cost).replace('Rp ', '') : ''),
+      { bg: selTool === id ? '#b57708' : (afford ? '#1d5f7a' : '#5a6a72'), sel: selTool === id, size: 11 });
+  }
+  drawBtn('page:-1', 4, gy0, 44, 136, '◀', { bg: palPage > 0 ? '#2c557f' : '#5a6a72', size: 16 });
+  drawBtn('page:1', W - 48, gy0, 44, 136, '▶', { bg: palPage < pages - 1 ? '#2c557f' : '#5a6a72', size: 16 });
+  for (var pg = 0; pg < pages; pg++) {
+    ctx.fillStyle = pg === palPage ? '#ffd94d' : 'rgba(255,255,255,.35)';
+    ctx.beginPath(); ctx.arc(W / 2 + (pg - (pages - 1) / 2) * 18, H - 38, 4, 0, 7); ctx.fill();
+  }
+  txt(t('sheetHint'), W / 2, H - 16, 11, '#9fc6dd', 'center', '600');
+}
+function drawBuildBar() {
+  /* chip alat terpilih (tap = buka sheet) + tombol Bangun besar */
+  var label = selTool === 'inspect' ? '🔍 ' + t('inspect')
+    : selTool === 'demolish' ? '🧨 ' + t('demolish')
+    : toolIcon(selTool) + ' ' + t('b_' + selTool) + ' • ' + fmt(BDEF[selTool].cost);
+  drawBtn('build:open', 12, H - 128, 224, 56, label, { bg: 'rgba(11,50,70,.92)', size: 14 });
+  drawBtn('build:open2', W - 172, H - 128, 160, 56, t('buildOpen'), { bg: '#1d8a4e', size: 19 });
+}
+function drawGhostOutline() {
+  if (palOpen || ghostIdx < 0 || ghostIdx >= GRID * GRID) return;
+  var gx = ghostIdx % GRID, gy = (ghostIdx / GRID) | 0;
+  var pts = [[gx, gy], [gx + 1, gy], [gx + 1, gy + 1], [gx, gy + 1]].map(function (c) {
+    return project(c[0], 0.04, c[1]);
+  });
+  if (pts.some(function (p) { return p.behind; })) return;
+  ctx.save();
+  ctx.beginPath(); ctx.rect(0, VP.y, W, VP.h); ctx.clip();
+  ctx.beginPath();
+  pts.forEach(function (p, i) { if (i) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y); });
+  ctx.closePath();
+  ctx.fillStyle = ghostValid(ghostIdx) ? 'rgba(47,224,138,.30)' : 'rgba(255,85,68,.30)';
+  ctx.fill();
+  ctx.strokeStyle = ghostValid(ghostIdx) ? '#2fe08a' : '#ff5544';
+  ctx.lineWidth = 2.5; ctx.stroke();
+  ctx.restore();
+}
+
 /* ---------------- main loop ---------------- */
 var dayAcc = 0, lastFrame = 0, lobbyYaw = -0.72;
 function frame(ts) {
   var dt = Math.min(100, ts - (lastFrame || ts)); lastFrame = ts;
+  /* VP.h diganti INSTAN: animasi tinggi viewport membuat raycast tap
+     meleset dari petak yang disentuh selama transisi sheet */
+  VP.h = (screen === 'play' && palOpen) ? SHEET_Y - VP.y : 560;
   if (screen === 'play' && S) {
     if (!S.paused && !evModal) {
       updateLife(dt * S.speed);
@@ -2969,7 +3150,7 @@ function frame(ts) {
   ctx.setTransform(view.dpr * view.scale, 0, 0, view.dpr * view.scale, view.dpr * view.offX, view.dpr * view.offY);
   ctx.clearRect(-view.offX / view.scale, -view.offY / view.scale, W + 2 * view.offX / view.scale, H + 2 * view.offY / view.scale);
   BTN = [];
-  if (screen === 'play' && S) drawPlay();
+  if (screen === 'play' && S) { syncSeason(); drawPlay(); }
   else if (screen === 'help') drawHelp();
   else drawLobby();
   requestAnimationFrame(frame);
@@ -3006,8 +3187,13 @@ try {
     musicInfo: function () { return { bars: musicBars, on: settings.music, sound: settings.sound,
                                        running: !!musicTimer, ctx: AC ? AC.state : 'none' }; },
     setEnv: function (ms) { envClock = ms; envPhase(); },
+    setClock: function (ms) { clockOverride = ms; syncSeason(); envPhase(); },
+    clockText: clockText, seasonNow: seasonNow, phaseKey: phaseKey,
+    get clockH() { return clockParts().h; },
     triggerDisaster: triggerDisaster, lightGreen: lightGreen, seasonOf: seasonOf, completeConstruction: completeConstruction,
     get nightF() { return NIGHTF; }, get envClock() { return envClock; },
+    get palOpen() { return palOpen; }, set palOpen(v) { palOpen = v; },
+    get ghostIdx() { return ghostIdx; }, ghostValid: ghostValid, SHEET_Y: SHEET_Y,
     get glOk() { return !!gl; }
   };
 } catch (e) {}
