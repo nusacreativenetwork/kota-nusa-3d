@@ -35,8 +35,8 @@
    its OWN save slots and NCITY3D1- save codes. Single file,
    no libraries, works offline as a PWA.
    ============================================================ */
-var VERSION = 'v1.5.1';
-var CACHE_TAG = 'kotanusa3d-v9';
+var VERSION = 'v1.5.2';
+var CACHE_TAG = 'kotanusa3d-v10';
 var W = 420, H = 760;              /* logical resolution (portrait) */
 var LAND = true;                   /* landscape-only 760x420 */
 var PHYS_PORTRAIT = false;         /* HP fisik masih tegak */
@@ -526,8 +526,8 @@ var GFX = { level: 0, dprCap: 2, particles: 1, carCap: 12, pedCap: 20,
             fps: 60, acc: 0, frames: 0, lastAdj: 0, goodSince: 0, aa: true, work: 16, wAcc: 0 };
 var GFX_LEVELS = [
   { dprCap: 2,   particles: 1,    carCap: 12, pedCap: 20, emoteCap: 6, fpsCap: 60, shadow: true,  sphere: [6, 9] },
-  { dprCap: 1.5, particles: 0.5,  carCap: 9,  pedCap: 14, emoteCap: 4, fpsCap: 45, shadow: true,  sphere: [5, 7] },
-  { dprCap: 1,   particles: 0.25, carCap: 6,  pedCap: 10, emoteCap: 3, fpsCap: 30, shadow: false, sphere: [4, 6] }
+  { dprCap: 1.35, particles: 0.45, carCap: 8, pedCap: 12, emoteCap: 4, fpsCap: 45, shadow: true,  sphere: [4, 6] },
+  { dprCap: 1,   particles: 0.18, carCap: 5,  pedCap: 8,  emoteCap: 2, fpsCap: 30, shadow: false, sphere: [3, 5] }
 ];
 function gfxApply() {
   var L = GFX_LEVELS[GFX.level];
@@ -556,17 +556,19 @@ function gfxTick(dt, ts, workMs) {
   /* ukur FPS nyata + waktu kerja frame; waktu kerja dipakai untuk
      naik level lagi karena FPS ter-cap (30/45) tak pernah >52 */
   if (dt > 0 && dt < 1000) { GFX.acc += dt; GFX.frames++; GFX.wAcc += workMs || 16; }
-  if (GFX.frames >= 45 && ts - GFX.lastAdj > 1800) {
+  if (GFX.frames >= 20 && ts - GFX.lastAdj > 700) {
     var fps = 1000 / (GFX.acc / GFX.frames);
     GFX.fps = Math.round(fps);
     GFX.work = Math.round(GFX.wAcc / GFX.frames * 10) / 10;
     GFX.acc = 0; GFX.frames = 0; GFX.wAcc = 0;
     if (settings.gfx !== 'auto') return;
-    if (fps < 26 && GFX.level < 2) {
-      GFX.level++; GFX.lastAdj = ts; GFX.goodSince = 0; gfxApply();
+    if (fps < 30 && GFX.level < 2) {
+      /* ngeframe parah: langsung jatuh ke Rendah, jangan bertahap */
+      GFX.level = fps < 16 ? 2 : GFX.level + 1;
+      GFX.lastAdj = ts; GFX.goodSince = 0; gfxApply();
     } else if (GFX.work < 9 && fps >= GFX.fpsCap * 0.85 && GFX.level > 0) {
       if (!GFX.goodSince) GFX.goodSince = ts;
-      else if (ts - GFX.goodSince > 6000) {
+      else if (ts - GFX.goodSince > 4000) {
         GFX.level--; GFX.lastAdj = ts; GFX.goodSince = 0; gfxApply();
       }
     } else GFX.goodSince = 0;
@@ -1698,8 +1700,8 @@ function bfsWalk(start) {
 }
 function isIntersection(x, y) {
   if (!roadAt(x, y)) return false;
-  var n = 0;
-  [[1,0],[-1,0],[0,1],[0,-1]].forEach(function (d) { if (roadAt(x + d[0], y + d[1])) n++; });
+  var n = (roadAt(x + 1, y) ? 1 : 0) + (roadAt(x - 1, y) ? 1 : 0) +
+          (roadAt(x, y + 1) ? 1 : 0) + (roadAt(x, y - 1) ? 1 : 0);
   return n >= 3;
 }
 function roadTiles() {
@@ -2685,7 +2687,7 @@ function updateLife(dt) {
    citizens, smoke and clouds. Vertex = pos3 + normal3 + color3;
    a zero normal marks unlit vertices (windows, lamps, dashes). */
 var gl = null, glProg = null, bufStatic = null, bufDyn = null, LOC = null;
-var staticCount = 0, staticSig = null;
+var staticCount = 0, staticSig = null, dynBufCap = 0, STATIC_BUILD = false;
 var COLCACHE = {};
 function col(hex) {
   if (COLCACHE[hex]) return COLCACHE[hex];
@@ -2695,15 +2697,19 @@ function col(hex) {
 function shade(hex, f) { var c = col(hex); return [c[0] * f, c[1] * f, c[2] * f]; }
 function V(a, x, y, z, nx, ny, nz, c) { a.push(x, y, z, nx, ny, nz, c[0], c[1], c[2]); }
 function quad(a, p, n, c) {
-  V(a, p[0][0], p[0][1], p[0][2], n[0], n[1], n[2], c);
-  V(a, p[1][0], p[1][1], p[1][2], n[0], n[1], n[2], c);
-  V(a, p[2][0], p[2][1], p[2][2], n[0], n[1], n[2], c);
-  V(a, p[0][0], p[0][1], p[0][2], n[0], n[1], n[2], c);
-  V(a, p[2][0], p[2][1], p[2][2], n[0], n[1], n[2], c);
-  V(a, p[3][0], p[3][1], p[3][2], n[0], n[1], n[2], c);
+  var nx = n[0], ny = n[1], nz = n[2], r = c[0], g = c[1], b = c[2];
+  a.push(p[0][0], p[0][1], p[0][2], nx, ny, nz, r, g, b,
+         p[1][0], p[1][1], p[1][2], nx, ny, nz, r, g, b,
+         p[2][0], p[2][1], p[2][2], nx, ny, nz, r, g, b,
+         p[0][0], p[0][1], p[0][2], nx, ny, nz, r, g, b,
+         p[2][0], p[2][1], p[2][2], nx, ny, nz, r, g, b,
+         p[3][0], p[3][1], p[3][2], nx, ny, nz, r, g, b);
 }
 function tri(a, p, n, c) {
-  for (var i = 0; i < 3; i++) V(a, p[i][0], p[i][1], p[i][2], n[0], n[1], n[2], c);
+  var nx = n[0], ny = n[1], nz = n[2], r = c[0], g = c[1], b = c[2];
+  a.push(p[0][0], p[0][1], p[0][2], nx, ny, nz, r, g, b,
+         p[1][0], p[1][1], p[1][2], nx, ny, nz, r, g, b,
+         p[2][0], p[2][1], p[2][2], nx, ny, nz, r, g, b);
 }
 function rotPt(ry, rx, rz, x, y, z) {
   var c, s, t;
@@ -2712,25 +2718,42 @@ function rotPt(ry, rx, rz, x, y, z) {
   if (ry) { c = Math.cos(ry); s = Math.sin(ry); t = x * c + z * s; z = -x * s + z * c; x = t; }
   return [x, y, z];
 }
+/* v1.5.2: gbox tanpa alokasi array/closure per panggilan (dulu faces[]
+   + map + rotPt tiap sudut = sampah GC terbesar di buildDynamic) */
+var BOX_FACES = [
+  [0, 0, 1, -1,-1,1, 1,-1,1, 1,1,1, -1,1,1],
+  [0, 0, -1, 1,-1,-1, -1,-1,-1, -1,1,-1, 1,1,-1],
+  [1, 0, 0, 1,-1,1, 1,-1,-1, 1,1,-1, 1,1,1],
+  [-1, 0, 0, -1,-1,-1, -1,-1,1, -1,1,1, -1,1,-1],
+  [0, 1, 0, -1,1,1, 1,1,1, 1,1,-1, -1,1,-1],
+  [0, -1, 0, -1,-1,-1, 1,-1,-1, 1,-1,1, -1,-1,1]
+];
 function gbox(a, cx, cy, cz, w, h, d, c, ry, rx, rz) {
-  ry = ry || 0; rx = rx || 0; rz = rz || 0;
+  /* LOD Rendah statis: detail mungil (slat/mullion/strip) dilewati */
+  if (STATIC_BUILD && GFX.level === 2 &&
+      Math.min(w, h, d) < 0.035 && Math.max(w, h, d) < 0.55) return;
   var hw = w / 2, hh = h / 2, hd = d / 2;
-  var faces = [
-    { n: [0, 0, 1],  p: [[-hw, -hh, hd], [hw, -hh, hd], [hw, hh, hd], [-hw, hh, hd]] },
-    { n: [0, 0, -1], p: [[hw, -hh, -hd], [-hw, -hh, -hd], [-hw, hh, -hd], [hw, hh, -hd]] },
-    { n: [1, 0, 0],  p: [[hw, -hh, hd], [hw, -hh, -hd], [hw, hh, -hd], [hw, hh, hd]] },
-    { n: [-1, 0, 0], p: [[-hw, -hh, -hd], [-hw, -hh, hd], [-hw, hh, hd], [-hw, hh, -hd]] },
-    { n: [0, 1, 0],  p: [[-hw, hh, hd], [hw, hh, hd], [hw, hh, -hd], [-hw, hh, -hd]] },
-    { n: [0, -1, 0], p: [[-hw, -hh, -hd], [hw, -hh, -hd], [hw, -hh, hd], [-hw, -hh, hd]] }
-  ];
-  faces.forEach(function (f) {
-    var n = rotPt(ry, rx, rz, f.n[0], f.n[1], f.n[2]);
-    var pts = f.p.map(function (q) {
-      var r = rotPt(ry, rx, rz, q[0], q[1], q[2]);
-      return [cx + r[0], cy + r[1], cz + r[2]];
-    });
-    quad(a, pts, n, c);
-  });
+  var cr = c[0], cg = c[1], cb = c[2];
+  var cyaw = 1, syaw = 0, cpit = 1, spit = 0, crol = 1, srol = 0;
+  if (rz) { crol = Math.cos(rz); srol = Math.sin(rz); }
+  if (rx) { cpit = Math.cos(rx); spit = Math.sin(rx); }
+  if (ry) { cyaw = Math.cos(ry); syaw = Math.sin(ry); }
+  var nFaces = (GFX.level === 2 && !rx && !rz) ? 5 : 6;
+  for (var fi = 0; fi < nFaces; fi++) {
+    var f = BOX_FACES[fi];
+    var nx = f[0], ny = f[1], nz = f[2], t;
+    if (rz) { t = nx * crol - ny * srol; ny = nx * srol + ny * crol; nx = t; }
+    if (rx) { t = ny * cpit - nz * spit; nz = ny * spit + nz * cpit; ny = t; }
+    if (ry) { t = nx * cyaw + nz * syaw; nz = -nx * syaw + nz * cyaw; nx = t; }
+    for (var vi = 0; vi < 6; vi++) {
+      var q = 3 + [0, 1, 2, 0, 2, 3][vi] * 3;
+      var x = f[q] * hw, y = f[q + 1] * hh, z = f[q + 2] * hd;
+      if (rz) { t = x * crol - y * srol; y = x * srol + y * crol; x = t; }
+      if (rx) { t = y * cpit - z * spit; z = y * spit + z * cpit; y = t; }
+      if (ry) { t = x * cyaw + z * syaw; z = -x * syaw + z * cyaw; x = t; }
+      a.push(cx + x, cy + y, cz + z, nx, ny, nz, cr, cg, cb);
+    }
+  }
 }
 function gable(a, cx, y0, cz, w, h, d, cRoof, cEnd, axis) {
   var hw = w / 2, hd = d / 2;
@@ -2749,18 +2772,26 @@ function gable(a, cx, y0, cz, w, h, d, cRoof, cEnd, axis) {
 function shade2(c, f) { return [c[0] * f, c[1] * f, c[2] * f]; }
 function gcyl(a, cx, cy, cz, r, h, c, seg, ry, rx, rz) {
   seg = seg || 10; ry = ry || 0; rx = rx || 0; rz = rz || 0;
-  function P(x, y, z) { var q = rotPt(ry, rx, rz, x, y, z); return [cx + q[0], cy + q[1], cz + q[2]]; }
+  if (GFX.level === 2 && seg > 6) seg = 6;
+  else if (GFX.level === 1 && seg > 8) seg = 8;
+  var up = rotPt(ry, rx, rz, 0, 1, 0), top = shade2(c, 1.06);
+  var hh = h / 2;
   for (var i = 0; i < seg; i++) {
     var a0 = i / seg * Math.PI * 2, a1 = (i + 1) / seg * Math.PI * 2;
-    var n0 = rotPt(ry, rx, rz, Math.sin(a0), 0, Math.cos(a0));
-    quad(a, [P(r * Math.sin(a0), -h / 2, r * Math.cos(a0)), P(r * Math.sin(a1), -h / 2, r * Math.cos(a1)),
-             P(r * Math.sin(a1), h / 2, r * Math.cos(a1)), P(r * Math.sin(a0), h / 2, r * Math.cos(a0))], n0, c);
-    var up = rotPt(ry, rx, rz, 0, 1, 0);
-    tri(a, [P(0, h / 2, 0), P(r * Math.sin(a0), h / 2, r * Math.cos(a0)), P(r * Math.sin(a1), h / 2, r * Math.cos(a1))], up, shade2(c, 1.06));
+    var s0 = Math.sin(a0), c0 = Math.cos(a0), s1 = Math.sin(a1), c1 = Math.cos(a1);
+    var n0 = rotPt(ry, rx, rz, s0, 0, c0);
+    var p = [rotPt(ry, rx, rz, r * s0, -hh, r * c0), rotPt(ry, rx, rz, r * s1, -hh, r * c1),
+             rotPt(ry, rx, rz, r * s1, hh, r * c1), rotPt(ry, rx, rz, r * s0, hh, r * c0)];
+    for (var k = 0; k < 4; k++) { p[k][0] += cx; p[k][1] += cy; p[k][2] += cz; }
+    quad(a, p, n0, c);
+    var ctr = rotPt(ry, rx, rz, 0, hh, 0);
+    tri(a, [[cx + ctr[0], cy + ctr[1], cz + ctr[2]], p[3], p[2]], up, top);
   }
 }
 function gcone(a, cx, y0, cz, r, h, c, seg) {
   seg = seg || 10;
+  if (GFX.level === 2 && seg > 6) seg = 6;
+  else if (GFX.level === 1 && seg > 8) seg = 8;
   for (var i = 0; i < seg; i++) {
     var a0 = i / seg * Math.PI * 2, a1 = (i + 1) / seg * Math.PI * 2;
     var nx = Math.sin((a0 + a1) / 2), nz = Math.cos((a0 + a1) / 2);
@@ -2772,18 +2803,37 @@ function gcone(a, cx, y0, cz, r, h, c, seg) {
 }
 function gsphere(a, cx, cy, cz, r, c, sy, unlit) {
   sy = sy || 1;
+  /* v1.5.2 level Rendah: oktahedron 8 sisi (24 vertex) menggantikan
+     bola 144 vertex — asap/lampu/kepala/pohon tetap terbaca bentuknya */
+  if (GFX.level === 2) {
+    var T = [cx, cy + r * sy, cz], B = [cx, cy - r * sy, cz];
+    var E = [[cx + r, cy, cz], [cx, cy, cz + r], [cx - r, cy, cz], [cx, cy, cz - r]];
+    for (var oi = 0; oi < 4; oi++) {
+      var e1 = E[oi], e2 = E[(oi + 1) % 4];
+      var on = unlit ? [0, 0, 0]
+        : [(e1[0] + e2[0]) / 2 - cx, r * sy * 0.7, (e1[2] + e2[2]) / 2 - cz];
+      var ol = Math.hypot(on[0], on[1], on[2]) || 1;
+      if (!unlit) { on = [on[0] / ol, on[1] / ol, on[2] / ol]; }
+      tri(a, [e2, e1, T], on, c);
+      var bn = unlit ? [0, 0, 0] : [on[0], -on[1], on[2]];
+      tri(a, [e1, e2, B], bn, c);
+    }
+    return;
+  }
   var LAT = GFX.sphere[0], LON = GFX.sphere[1];
   for (var i = 0; i < LAT; i++) {
     var t0 = i / LAT * Math.PI, t1 = (i + 1) / LAT * Math.PI;
+    var st0 = Math.sin(t0), ct0 = Math.cos(t0), st1 = Math.sin(t1), ct1 = Math.cos(t1);
     for (var j = 0; j < LON; j++) {
       var p0 = j / LON * Math.PI * 2, p1 = (j + 1) / LON * Math.PI * 2;
-      function P(t, p) {
-        return [cx + r * Math.sin(t) * Math.sin(p), cy + r * sy * Math.cos(t), cz + r * Math.sin(t) * Math.cos(p)];
-      }
+      var sp0 = Math.sin(p0), cp0 = Math.cos(p0), sp1 = Math.sin(p1), cp1 = Math.cos(p1);
       var tm = (t0 + t1) / 2, pm = (p0 + p1) / 2;
       var n = unlit ? [0, 0, 0]
         : [Math.sin(tm) * Math.sin(pm), Math.cos(tm), Math.sin(tm) * Math.cos(pm)];
-      quad(a, [P(t0, p0), P(t0, p1), P(t1, p1), P(t1, p0)], n, c);
+      quad(a, [[cx + r * st0 * sp0, cy + r * sy * ct0, cz + r * st0 * cp0],
+               [cx + r * st0 * sp1, cy + r * sy * ct0, cz + r * st0 * cp1],
+               [cx + r * st1 * sp1, cy + r * sy * ct1, cz + r * st1 * cp1],
+               [cx + r * st1 * sp0, cy + r * sy * ct1, cz + r * st1 * cp0]], n, c);
     }
   }
 }
@@ -2797,6 +2847,10 @@ function blobShadow(a, cx, cz, w, d) {
   flatQuad(a, cx + 0.14, 0.018, cz + 0.12, w, d, col('#557f45'));
 }
 function winGrid(a, cx, cy, cz, w, h, cols, rows, face, lit, seed) {
+  if (GFX.level === 2) {
+    if (cols > 2) cols = Math.ceil(cols / 2);
+    if (rows > 2) rows = Math.ceil(rows / 2);
+  }
   var litC = col('#ffe9a8'), darkC = col('#274b63');
   for (var i = 0; i < cols; i++) for (var j = 0; j < rows; j++) {
     var u = cols === 1 ? 0 : (i / (cols - 1) - 0.5) * w;
@@ -2804,9 +2858,9 @@ function winGrid(a, cx, cy, cz, w, h, cols, rows, face, lit, seed) {
     var on = lit && ((i * 7 + j * 13 + seed) % (NIGHTF > 0.5 ? 5 : 3) !== 0);
     var c = on ? litC : darkC, s = 0.075, t2 = 0.1;
     if (face === 'S') quad(a, [[cx + u - s, cy + v - t2, cz], [cx + u + s, cy + v - t2, cz], [cx + u + s, cy + v + t2, cz], [cx + u - s, cy + v + t2, cz]], [0, 0, 0], c);
-    else if (face === 'N') quad(a, [[cx - u - s, cy + v - t2, cz], [cx - u + s, cy + v - t2, cz], [cx - u + s, cy + v + t2, cz], [cx - u - s, cy + v + t2, cz]], [0, 0, 0], c);
-    else if (face === 'E') quad(a, [[cx, cy + v - t2, cz - u - s], [cx, cy + v - t2, cz - u + s], [cx, cy + v + t2, cz - u + s], [cx, cy + v + t2, cz - u - s]], [0, 0, 0], c);
-    else quad(a, [[cx, cy + v - t2, cz + u - s], [cx, cy + v - t2, cz + u + s], [cx, cy + v + t2, cz + u + s], [cx, cy + v + t2, cz + u - s]], [0, 0, 0], c);
+    else if (face === 'N') quad(a, [[cx - u + s, cy + v - t2, cz], [cx - u - s, cy + v - t2, cz], [cx - u - s, cy + v + t2, cz], [cx - u + s, cy + v + t2, cz]], [0, 0, 0], c);
+    else if (face === 'E') quad(a, [[cx, cy + v - t2, cz - u + s], [cx, cy + v - t2, cz - u - s], [cx, cy + v + t2, cz - u - s], [cx, cy + v + t2, cz - u + s]], [0, 0, 0], c);
+    else quad(a, [[cx, cy + v - t2, cz + u + s], [cx, cy + v + t2, cz + u + s], [cx, cy + v + t2, cz + u - s], [cx, cy + v - t2, cz + u - s]], [0, 0, 0], c);
   }
 }
 function gtree(a, cx, cz, s, seed) {
@@ -3420,7 +3474,7 @@ function utilBeam(a, p, q, r, c, unlit) {
   }
 }
 function utilSag(a, p, q, r, c, sag) {
-  var SEG = 6, prev = p;
+  var SEG = GFX.level === 2 ? 3 : GFX.level === 1 ? 4 : 6, prev = p;
   for (var i = 1; i <= SEG; i++) {
     var t = i / SEG;
     var pt = [p[0] + (q[0] - p[0]) * t,
@@ -3567,7 +3621,7 @@ function buildUtility(grid) {
 function buildUtilFlow(now) {
   var a = [];
   if (!utilView) return new Float32Array(a);
-  var n = Math.min(utilFlow.length, 90);
+  var n = Math.min(utilFlow.length, GFX.level === 2 ? 28 : GFX.level === 1 ? 50 : 90);
   for (var i = 0; i < n; i++) {
     var e = utilFlow[i], t = ((now / 1400) + i * 0.37) % 1;
     gsphere(a, e[0][0] + (e[1][0] - e[0][0]) * t,
@@ -3578,11 +3632,13 @@ function buildUtilFlow(now) {
   return new Float32Array(a);
 }
 function buildStatic(grid) {
+  STATIC_BUILD = true;
   var a = [];
   /* sea + island slab */
   flatQuad(a, 10, -0.55, 10, 190, 190, col('#3f8fc2'));
   gbox(a, 10, -0.32, 10, 23.4, 0.64, 23.4, col('#e3cf9e'));
-  flatQuad(a, 10, 0.004, 10, 22.8, 22.8, col(GRASS_SEASON[SEASON][1]));
+  if (GFX.level < 2)
+    flatQuad(a, 10, 0.004, 10, 22.8, 22.8, col(GRASS_SEASON[SEASON][1]));
   /* bukit & gunung kecil di latar luar grid, di atas laut jauh */
   [[-7, -6, 5.5, 3.4], [27, -8, 7, 4.4], [-9, 24, 6, 3.8], [28, 26, 5, 3],
    [10, -13, 8, 5], [-14, 10, 6.5, 4]].forEach(function (m, mi) {
@@ -3609,7 +3665,7 @@ function buildStatic(grid) {
           linked++;
           flatQuad(a, cx + d[0] * 0.32, 0.032, cz + d[1] * 0.32,
                    d[0] ? 0.3 : 0.07, d[1] ? 0.3 : 0.07, col('#ffecaa'), true);
-        } else {
+        } else if (GFX.level < 2) {
           flatQuad(a, cx + d[0] * 0.44, 0.026, cz + d[1] * 0.44,
                    d[0] ? 0.1 : 0.98, d[1] ? 0.1 : 0.98, col('#b9c2c9'));
         }
@@ -3632,8 +3688,10 @@ function buildStatic(grid) {
       var pave = SEASON === 3 ? '#cfd8dc' : '#c9c2b4';
       flatQuad(a, cx, 0.022, cz, 0.98, 0.98, col(pave));
       /* garis paving 2x2 */
-      flatQuad(a, cx, 0.028, cz, 0.98, 0.035, col('#a89f8d'), true);
-      flatQuad(a, cx, 0.028, cz, 0.035, 0.98, col('#a89f8d'), true);
+      if (GFX.level < 2) {
+        flatQuad(a, cx, 0.028, cz, 0.98, 0.035, col('#a89f8d'), true);
+        flatQuad(a, cx, 0.028, cz, 0.035, 0.98, col('#a89f8d'), true);
+      }
       /* border tepi di sisi yang tidak menyambung trotoar lain */
       var dirs2 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
       for (var bd = 0; bd < 4; bd++) {
@@ -3717,8 +3775,12 @@ function buildStatic(grid) {
       } else {
         buildBuilding3D(a, cell, gx, gy, grid);
       }
-      if (SEASON === 3 && cell.t !== 'park' && cell.t !== 'power' && cell.t !== 'solar' && cell.t !== 'water')
-        gbox(a, cx, (BHEIGHT[cell.t] || 1) - 0.04, cz, 0.66, 0.07, 0.56, col('#f6fafc'));
+      if (SEASON === 3 && cell.t !== 'park' && cell.t !== 'power' && cell.t !== 'solar' && cell.t !== 'water') {
+        if (GFX.level === 2)
+          flatQuad(a, cx, (BHEIGHT[cell.t] || 1) - 0.01, cz, 0.66, 0.56, col('#f6fafc'));
+        else
+          gbox(a, cx, (BHEIGHT[cell.t] || 1) - 0.04, cz, 0.66, 0.07, 0.56, col('#f6fafc'));
+      }
     }
   }
   /* island edge trees */
@@ -3726,9 +3788,43 @@ function buildStatic(grid) {
     var ang = i / 14 * Math.PI * 2;
     gtree(a, 8 + Math.cos(ang) * 8.9, 8 + Math.sin(ang) * 8.9, 1.05, i);
   }
+  STATIC_BUILD = false;
   return new Float32Array(a);
 }
-var DYN_ARR = [];
+var DYN_ARR = []; var dynCount = 0;
+var dynCells = null, dynCellsSig = null, dynCellsGrid = null;
+function animatedCells(grid) {
+  if (dynCells && dynCellsSig === staticSig && dynCellsGrid === grid) return dynCells;
+  var out = [];
+  for (var i = 0; i < grid.length; i++) {
+    var c = grid[i]; if (!c) continue;
+    var gx = i % GRID, gy = (i / GRID) | 0, t = c.t;
+    if (t === 'road') {
+      var nb = 0;
+      if (gx + 1 < GRID && grid[i + 1] && grid[i + 1].t === 'road') nb++;
+      if (gx > 0 && grid[i - 1] && grid[i - 1].t === 'road') nb++;
+      if (gy + 1 < GRID && grid[i + GRID] && grid[i + GRID].t === 'road') nb++;
+      if (gy > 0 && grid[i - GRID] && grid[i - GRID].t === 'road') nb++;
+      if (nb >= 3 || (gx * 7 + gy * 13) % 3 === 0)
+        out.push({ i: i, c: c, gx: gx, gy: gy, nb: nb });
+      continue;
+    }
+    if (t === 'school' || t === 'university' || t === 'istana' || t === 'police' ||
+        t === 'fire' || t === 'clinic' || t === 'hospital' || t === 'park' ||
+        t === 'power' || t === 'factory' || t === 'cinema' || t === 'mall' ||
+        (t === 'house' && (gx * 3 + gy * 7) % 4 === 0)) {
+      var e = { i: i, c: c, gx: gx, gy: gy, nb: 0 };
+      if (t === 'factory' || t === 'cinema' || t === 'mall' || t === 'istana') {
+        e.fd = facingDir(gx, gy, grid);
+        e.ang = Math.atan2(e.fd[0], e.fd[1]);
+        e.cos = Math.cos(e.ang); e.sin = Math.sin(e.ang);
+      }
+      out.push(e);
+    }
+  }
+  dynCells = out; dynCellsSig = staticSig; dynCellsGrid = grid;
+  return out;
+}
 function buildDynamic(now) {
   var a = DYN_ARR; a.length = 0;
   var grid = screen === 'play' && S ? S.grid : demoGrid;
@@ -3739,10 +3835,11 @@ function buildDynamic(now) {
       gbox(a, sx + o[0], 0.05, sz + o[1], o[2], 0.07, o[3], col('#ffd94d'));
     });
   }
-  /* school flags wave */
-  for (var i = 0; i < grid.length; i++) {
-    var c = grid[i]; if (!c) continue;
-    var gx = i % GRID, gy = (i / GRID) | 0;
+  /* school flags wave (sel animasi dari cache animatedCells) */
+  var smokeK = GFX.level === 2 ? 0.4 : GFX.level === 1 ? 0.65 : 1;
+  var animCells = animatedCells(grid);
+  for (var ai = 0; ai < animCells.length; ai++) {
+    var ae = animCells[ai], i = ae.i, c = ae.c, gx = ae.gx, gy = ae.gy;
     if (c.t === 'school')
       gbox(a, gx + 0.12 + 0.11, 1.22, gy + 0.88, 0.24, 0.15, 0.015, col('#d93a3a'),
            Math.sin(now / 280 + gx) * 0.35, 0, 0);
@@ -3752,7 +3849,7 @@ function buildDynamic(now) {
     if (c.t === 'istana') {  /* Merah Putih berkibar */
       var iw = Math.sin(now / 300 + gx) * 0.3;
       if (c.span === 2) {
-        var fd = facingDir(gx, gy, grid);
+        var fd = ae.fd;
         var fcx = gx + 1, fcz = gy + 1;
         /* tiang di sudut depan-kanan relatif arah hadap */
         var px2 = fcx + fd[0] * 0.88 - fd[1] * 0.88;
@@ -3786,80 +3883,73 @@ function buildDynamic(now) {
       gbox(a, gx + 0.1 + 0.1, 1.1, gy + 0.92, 0.2, 0.12, 0.015, col('#ffffff'),
            Math.sin(now / 280 + gx) * 0.35, 0, 0);
     if (c.t === 'park') {  /* semburan air mancur */
-      for (var fj = 0; fj < 3; fj++) {
-        var fp = ((now / 700) + fj / 3 + gx * 0.17) % 1;
+      for (var fj = 0, fjN = Math.max(1, Math.round(3 * smokeK)); fj < fjN; fj++) {
+        var fp = ((now / 700) + fj / fjN + gx * 0.17) % 1;
         gsphere(a, gx + 0.5 + Math.sin(fp * 5 + fj) * 0.05, 0.5 + fp * 0.34 - fp * fp * 0.3,
                 gy + 0.5, 0.035 + fp * 0.03, col('#bfe6f5'), 1);
       }
     }
     if (c.t === 'house' && c.on && (gx * 3 + gy * 7) % 4 === 0) {  /* asap cerobong */
-      for (var hp = 0; hp < 3; hp++) {
-        var hph = ((now / 3400) + hp / 3 + gx * 0.11) % 1;
+      for (var hp = 0, hpN = Math.max(1, Math.round(3 * smokeK)); hp < hpN; hp++) {
+        var hph = ((now / 3400) + hp / hpN + gx * 0.11) % 1;
         gsphere(a, gx + 0.72 + hph * 0.35, 1.15 + hph * 0.9, gy + 0.38,
                 0.07 + hph * 0.13, shade('#e8edf0', 1 - hph * 0.15), 0.85);
       }
     }
-    if (c.t === 'road') {  /* lampu lalu lintas menyala bergantian */
-      var nb2 = 0;
-      [[1,0],[-1,0],[0,1],[0,-1]].forEach(function (d) {
-        var nx = gx + d[0], ny = gy + d[1];
-        if (nx >= 0 && ny >= 0 && nx < GRID && ny < GRID && grid[ny * GRID + nx] && grid[ny * GRID + nx].t === 'road') nb2++;
-      });
-      if (nb2 >= 3) {
-        [false, true].forEach(function (ew) {
-          var green = lightGreen(ew), yellow = lightYellow(ew);
-          var lx2 = gx + 0.92 + (ew ? 0.09 : 0), lz2 = gy + 0.92 + (ew ? 0 : 0.09);
-          gsphere(a, lx2, 1.38, lz2, 0.045, col(!green && !yellow ? '#ff3b30' : '#5a2320'), 1, true);
-          gsphere(a, lx2, 1.24, lz2, 0.045, col(yellow ? '#ffd94d' : '#5a4d20'), 1, true);
-          gsphere(a, lx2, 1.1, lz2, 0.045, col(green ? '#2ee66b' : '#1d4d2e'), 1, true);
-        });
+    if (c.t === 'road' && ae.nb >= 3) {  /* lampu lalu lintas bergantian */
+      for (var ewI = 0; ewI < 2; ewI++) {
+        var ew = ewI === 1;
+        var green = lightGreen(ew), yellow = lightYellow(ew);
+        var lx2 = gx + 0.92 + (ew ? 0.09 : 0), lz2 = gy + 0.92 + (ew ? 0 : 0.09);
+        gbox(a, lx2, 1.38, lz2, 0.075, 0.075, 0.075, col(!green && !yellow ? '#ff3b30' : '#5a2320'));
+        gbox(a, lx2, 1.24, lz2, 0.075, 0.075, 0.075, col(yellow ? '#ffd94d' : '#5a4d20'));
+        gbox(a, lx2, 1.1, lz2, 0.075, 0.075, 0.075, col(green ? '#2ee66b' : '#1d4d2e'));
       }
     }
     if (c.t === 'road' && NIGHTF > 0.4 && (gx * 7 + gy * 13) % 3 === 0) {  /* glow lampu jalan */
-      gsphere(a, gx + 0.5 + (gx % 2 ? 0.42 : -0.42), 0.9,
-              gy + 0.5 + (gy % 2 ? 0.42 : -0.42), 0.16, col('#ffdf8a'), 1, true);
+      gbox(a, gx + 0.5 + (gx % 2 ? 0.42 : -0.42), 0.9,
+           gy + 0.5 + (gy % 2 ? 0.42 : -0.42), 0.2, 0.2, 0.2, col('#ffdf8a'));
     }
     if (c.t === 'police') {  /* rotator berkedip merah/biru */
       var blink = (now / 420 + i) % 2 < 1;
-      gsphere(a, gx + 0.445, 0.93, gy + 0.68, 0.055, col(blink ? '#ff3b30' : '#7a1f1a'), 0.85);
-      gsphere(a, gx + 0.555, 0.93, gy + 0.68, 0.055, col(blink ? '#1f3a7a' : '#2c6fd9'), 0.85);
+      gbox(a, gx + 0.445, 0.93, gy + 0.68, 0.09, 0.08, 0.09, col(blink ? '#ff3b30' : '#7a1f1a'));
+      gbox(a, gx + 0.555, 0.93, gy + 0.68, 0.09, 0.08, 0.09, col(blink ? '#1f3a7a' : '#2c6fd9'));
     }
     if ((c.t === 'factory' || c.t === 'cinema' || c.t === 'mall') && c.on && !c.broken) {
-      var fd2 = facingDir(gx, gy, grid);
-      var ang2 = Math.atan2(fd2[0], fd2[1]);
-      var cos2 = Math.cos(ang2), sin2 = Math.sin(ang2);
+      var cos2 = ae.cos, sin2 = ae.sin;
       var rotL = function (lx, lz) {
         return [gx + 0.5 + lx * cos2 + lz * sin2,
                 gy + 0.5 - lx * sin2 + lz * cos2];
       };
       if (c.t === 'factory') {  /* asap cerobong mengepul */
         var chim = rotL(-0.32, -0.3), chim2 = rotL(-0.05, -0.32);
-        for (var fp2 = 0; fp2 < 6; fp2++) {
-          var fph = ((now / 3000) + fp2 / 6 + gx * 0.13) % 1;
+        for (var fp2 = 0, fp2N = Math.max(2, Math.round(6 * smokeK)); fp2 < fp2N; fp2++) {
+          var fph = ((now / 3000) + fp2 / fp2N + gx * 0.13) % 1;
           gsphere(a, chim[0] + fph * 0.7, 2.42 + fph * 1.6, chim[1] - fph * 0.25,
                   0.11 + fph * 0.26, shade('#c9ced4', 1 - fph * 0.18), 0.85);
         }
-        for (var fp3 = 0; fp3 < 4; fp3++) {
-          var fph2 = ((now / 2400) + fp3 / 4 + gy * 0.17) % 1;
+        for (var fp3 = 0, fp3N = Math.max(1, Math.round(4 * smokeK)); fp3 < fp3N; fp3++) {
+          var fph2 = ((now / 2400) + fp3 / fp3N + gy * 0.17) % 1;
           gsphere(a, chim2[0] + fph2 * 0.5, 1.82 + fph2 * 1.1, chim2[1] - fph2 * 0.18,
                   0.08 + fph2 * 0.18, shade('#d8dde2', 1 - fph2 * 0.15), 0.85);
         }
       } else if (c.t === 'cinema') {  /* lampu marquee berkedip bergantian */
-        for (var mb2 = 0; mb2 < 8; mb2++) {
+        var mbStep = GFX.level === 2 ? 2 : 1;
+        for (var mb2 = 0; mb2 < 8; mb2 += mbStep) {
           var bp = rotL(-0.36 + mb2 * 0.103, 0.46);
           var on2 = ((now / 380 | 0) + mb2) % 2 === 0;
-          gsphere(a, bp[0], 0.99, bp[1], 0.03,
-                  col(on2 ? '#ffd94d' : '#ff7eb0'), 1, true);
+          gbox(a, bp[0], 0.99, bp[1], 0.055, 0.055, 0.055,
+               col(on2 ? '#ffd94d' : '#ff7eb0'));
         }
       } else {  /* glow papan nama mall */
         var mp = rotL(0.26, 0.14);
-        gsphere(a, mp[0], 1.94, mp[1], 0.09 + Math.sin(now / 500) * 0.015,
-                col('#ffe9a8'), 0.6, true);
+        var mpS = 0.15 + Math.sin(now / 500) * 0.02;
+        gbox(a, mp[0], 1.94, mp[1], mpS, mpS * 0.6, mpS, col('#ffe9a8'));
       }
     }
     if (c.t === 'power' && !c.broken) {
-      for (var p = 0; p < 5; p++) {
-        var ph = ((now / 2600) + p / 5 + gx * 0.13) % 1;
+      for (var p = 0, pN = Math.max(2, Math.round(5 * smokeK)); p < pN; p++) {
+        var ph = ((now / 2600) + p / pN + gx * 0.13) % 1;
         gsphere(a, gx + 0.22 + ph * 0.55, 2.2 + ph * 1.5, gy + 0.28 - ph * 0.2,
                 0.1 + ph * 0.24, shade('#e8edf0', 1 - ph * 0.12), 0.85);
       }
@@ -3961,10 +4051,11 @@ function buildDynamic(now) {
   /* pekerja konstruksi di lokasi pembangunan */
   if (screen === 'play' && S) {
     var workers = 0;
-    for (var wi2 = 0; wi2 < S.grid.length && workers < 14; wi2++) {
+    var workerCap = GFX.level === 2 ? 6 : GFX.level === 1 ? 10 : 14;
+    for (var wi2 = 0; wi2 < S.grid.length && workers < workerCap; wi2++) {
       var wc = S.grid[wi2];
       if (!wc || !wc.construct) continue;
-      for (var wk = 0; wk < 2 && workers < 14; wk++, workers++) {
+      for (var wk = 0; wk < 2 && workers < workerCap; wk++, workers++) {
         var wang = now / 2600 + wi2 * 1.7 + wk * Math.PI;
         var wx = (wi2 % GRID) + 0.5 + Math.cos(wang) * 0.58;
         var wz = ((wi2 / GRID) | 0) + 0.5 + Math.sin(wang) * 0.58;
@@ -4069,8 +4160,12 @@ function buildDynamic(now) {
     gsphere(a, cxp + 1.0, cyp - 0.12, czp + 0.3, 0.8, col('#f4f9fc'), 0.42);
     gsphere(a, cxp - 1.0, cyp - 0.15, czp - 0.2, 0.7, col('#eef6fb'), 0.42);
   }
-  return new Float32Array(a);
+  if (!DYN_F32 || DYN_F32.length < a.length)
+    DYN_F32 = new Float32Array(Math.max(65536, a.length * 2));
+  DYN_F32.set(a);
+  return DYN_F32.subarray(0, a.length);
 }
+var DYN_F32 = null;
 /* demo city behind the lobby */
 var demoGrid = (function () {
   var g = new Array(GRID * GRID).fill(null), seq = 0;
@@ -4142,6 +4237,7 @@ function initGL() {
   bufStatic = gl.createBuffer(); bufDyn = gl.createBuffer(); bufGhost = gl.createBuffer();
   bufUtilPower = gl.createBuffer(); bufUtilWater = gl.createBuffer(); bufUtilSoil = gl.createBuffer();
   gl.enable(gl.DEPTH_TEST);
+  gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK);
 }
 function bindBuf(buf, data, dynamic) {
   gl.bindBuffer(gl.ARRAY_BUFFER, buf);
@@ -4246,7 +4342,18 @@ function renderGL(now) {
      pipa air TIDAK digambar di mode normal (di bawah tanah) */
   drawStaticBuf(bufUtilPower, utilPowerCount);
   var dyn = buildDynamic(now);
-  var dn = bindBuf(bufDyn, dyn, true);
+  gl.bindBuffer(gl.ARRAY_BUFFER, bufDyn);
+  if (dynBufCap < dyn.length) {
+    dynBufCap = Math.max(65536, dyn.length * 2);
+    gl.bufferData(gl.ARRAY_BUFFER, dynBufCap * 4, gl.DYNAMIC_DRAW);
+  }
+  gl.bufferSubData(gl.ARRAY_BUFFER, 0, dyn);
+  for (var atI = 0; atI < 3; atI++) {
+    var atLoc = LOC[['p', 'n', 'c'][atI]];
+    gl.enableVertexAttribArray(atLoc);
+    gl.vertexAttribPointer(atLoc, 3, gl.FLOAT, false, 36, atI * 12);
+  }
+  var dn = dyn.length / 9; dynCount = dn;
   gl.drawArrays(gl.TRIANGLES, 0, dn);
   /* pratinjau ghost petak tujuan: semi-transparan, hijau valid / merah tidak */
   var ghost = (screen === 'play' && S && !palOpen) ? buildGhost() : null;
@@ -4675,7 +4782,10 @@ function drawModal() {
 
 /* ---------------- main loop ---------------- */
 function drawPlay() {
-  refresh();
+  /* v1.5.2: D di-refresh hanya saat kota berubah (bangun/bongkar/
+     repair/pajak/hari berganti/bencana), BUKAN tiap frame — recompute
+     penuh 400 sel + sort + polusi tiap frame bikin kota padat ngeframe */
+  if (!D) refresh();
   /* opaque bands above/below the 3D viewport */
   var gTop = ctx.createLinearGradient(0, 0, 0, VP.y);
   gTop.addColorStop(0, '#5ea8d4'); gTop.addColorStop(1, '#a8d3ea');
@@ -5068,7 +5178,7 @@ try {
     perfInfo: function () { return { mode: settings.gfx, level: GFX.level,
       fps: GFX.fps, dprCap: GFX.dprCap, fpsCap: GFX.fpsCap,
       particles: GFX.particles, carCap: GFX.carCap, pedCap: GFX.pedCap,
-      emoteCap: GFX.emoteCap, shadow: GFX.shadow, workMs: GFX.work }; }, setTaxRate: setTaxRate, taxRateOf: taxRateOf,
+      emoteCap: GFX.emoteCap, shadow: GFX.shadow, workMs: GFX.work, staticVerts: staticCount, utilVerts: utilPowerCount, dynVerts: dynCount }; }, setTaxRate: setTaxRate, taxRateOf: taxRateOf,
     profile: profile, FRAMES: FRAMES, PROFILE_BGS: PROFILE_BGS, AVATARS: AVATARS,
     reqMet: reqMet, checkUnlocks: checkUnlocks, syncProfileProgress: syncProfileProgress, istanaAreaFree: istanaAreaFree, walkAccessTiles: walkAccessTiles,
     get settings() { return settings; },
