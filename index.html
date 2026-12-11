@@ -35,8 +35,8 @@
    its OWN save slots and NCITY3D1- save codes. Single file,
    no libraries, works offline as a PWA.
    ============================================================ */
-var VERSION = 'v1.5';
-var CACHE_TAG = 'kotanusa3d-v8';
+var VERSION = 'v1.5.1';
+var CACHE_TAG = 'kotanusa3d-v9';
 var W = 420, H = 760;              /* logical resolution (portrait) */
 var LAND = true;                   /* landscape-only 760x420 */
 var PHYS_PORTRAIT = false;         /* HP fisik masih tegak */
@@ -53,7 +53,7 @@ var STR = {
   id: {
     title: 'KOTA NUSA', sub: '3D City Builder', play: '▶ Main', cont: '▶ Lanjut',
     newGame: 'Game Baru', slot: 'Slot', empty: 'Kosong', day: 'Hari', howto: '❓ Cara Main',
-    code: '💾 Kode Save', export_: 'Ekspor', import_: 'Impor', del: 'Hapus', installBtn: '📲 Install Aplikasi', season0: '🌸 Semi', season1: '☀️ Panas', season2: '🍂 Gugur', season3: '❄️ Salju', phaseMorning: '🌅 Pagi', phaseMidday: '☀️ Siang', phaseAfternoon: '🌇 Sore', phaseNight: '🌙 Malam', buildOpen: '🔨 Bangun', sheetHint: 'Pilih bangunan, lalu ketuk petak di kota', dis_quake: '⚠️ GEMPA! Warga panik!', dis_fire: '🔥 KEBAKARAN! Warga panik!', dis_flood: '🌊 BANJIR! Warga mengungsi!', dis_storm: '⛈️ BADAI! Warga berlindung!', dis_over: '✅ Bencana lewat, warga lega. Perbaiki yang rusak ya!', repairHint: '🔧 Tap bangunan rusak untuk memperbaikinya', repairNotEnough: 'Uang tidak cukup untuk repair (butuh Rp 1.000)!', constructing: 'Sedang dibangun', pauseHint: 'Ketuk ▶ untuk lanjut', utilView: 'Lihat Jaringan', utilOn: 'Mode jaringan: pipa bawah tanah terlihat', utilOff: 'Mode normal', gfx: 'Grafis', gfxAuto: 'Otomatis', gfxLow: 'Rendah', gfxHigh: 'Tinggi', destTo: 'Menuju: ', tax: 'Pajak', profile: 'Profil', profileEdit: 'Ketuk untuk edit',
+    code: '💾 Kode Save', export_: 'Ekspor', import_: 'Impor', del: 'Hapus', installBtn: '📲 Install Aplikasi', season0: '🌸 Semi', season1: '☀️ Panas', season2: '🍂 Gugur', season3: '❄️ Salju', phaseMorning: '🌅 Pagi', phaseMidday: '☀️ Siang', phaseAfternoon: '🌇 Sore', phaseNight: '🌙 Malam', buildOpen: '🔨 Bangun', sheetHint: 'Pilih bangunan, lalu ketuk petak di kota', dis_quake: '⚠️ GEMPA! Warga panik!', dis_fire: '🔥 KEBAKARAN! Warga panik!', dis_flood: '🌊 BANJIR! Warga mengungsi!', dis_storm: '⛈️ BADAI! Warga berlindung!', dis_over: '✅ Bencana lewat, warga lega. Perbaiki yang rusak ya!', repairHint: '🔧 Tap bangunan rusak untuk memperbaikinya', repairNotEnough: 'Uang tidak cukup untuk repair (butuh Rp 1.000)!', constructing: 'Sedang dibangun', pauseHint: 'Ketuk ▶ untuk lanjut', utilView: 'Lihat Jaringan', utilOn: 'Mode jaringan: pipa bawah tanah terlihat', utilOff: 'Mode normal', gfx: 'Grafis', gfxAuto: 'Otomatis', gfxLow: 'Rendah', gfxHigh: 'Tinggi', destTo: 'Menuju: ', tax: 'Pajak', budget: 'Anggaran Negara', taxCitizen: 'Pajak warga', taxBusiness: 'Pajak usaha', expense: 'Pengeluaran', balance: 'Saldo/hari', profile: 'Profil', profileEdit: 'Ketuk untuk edit',
     profileName: 'Ganti Nama', profileUpload: 'Upload Foto',
     profileAvatar: 'Avatar', profileFrame: 'Bingkai (terbuka via pangkat)',
     profileBg: 'Latar Profil', profileSaved: 'Profil tersimpan!',
@@ -79,7 +79,7 @@ var STR = {
     guide4: '4. Taman, sekolah, polisi, damkar, klinik & universitas membuat warga senang dan aman.',
     guide5: '5. Selesaikan misi untuk naik pangkat Walikota!',
     guide6: '6. Seret untuk memutar kamera; cubit untuk zoom. Ketuk bangunan untuk info/repair. Tombol Lihat Jaringan menampilkan pipa bawah tanah.',
-    guide7: '7. Pabrik memberi banyak kerja & kas besar, tapi polusinya bikin rumah dekat kurang senang — bangun jauh dari perumahan. Bioskop & Mall bikin warga sekitar senang + pemasukan tiket/belanja.',
+    guide7: '7. Kayak negara asli: kas dari pajak warga + pajak usaha. Pabrik/usaha memberi kerja & pajak besar (polusi: jauhkan dari rumah). Layanan publik itu pengeluaran — kebanyakan tanpa basis pajak bikin defisit!',
     startTip: 'Mulai: bangun Pembangkit, Menara Air, Jalan, lalu 3 Rumah.',
     tutTitle: 'Tutorial', tutSkip: 'Lewati', tutReplay: 'Ulangi Tutorial',
     tutDone: 'Tutorial selesai! Lanjutkan misimu, Walikota 🎉',
@@ -89,7 +89,8 @@ var STR = {
     tut3: 'Buat Jalan untuk menghubungkan kota',
     tut4: 'Bangun Rumah di pinggir jalan',
     tut5: 'Terakhir: bangun Warung untuk pemasukan',
-    deficit: 'Kas minus! Kurangi bangunan atau tambah pemasukan.',
+    deficit: 'KAS MINUS! Naikkan pajak, bangun usaha, atau kurangi layanan.',
+    deficitWarn: 'ANGGARAN DEFISIT! Naikkan pajak / bangun usaha / kurangi layanan.',
     ev_park_t: 'Permintaan Warga', ev_park_b: 'Warga meminta taman baru. Bangun 1 Taman dalam 5 hari untuk hadiah Rp 30.000.',
     ev_park_done: 'Taman selesai! Warga senang, hadiah Rp 30.000.',
     ev_break_t: 'Kerusakan Utilitas!', ev_break_b: 'Sebuah bangunan utilitas rusak dan berhenti bekerja. Ketuk bangunan itu lalu Perbaiki (Rp 1.000).',
@@ -98,7 +99,7 @@ var STR = {
     b_road: 'Jalan', b_sidewalk: 'Trotoar', b_house: 'Rumah', b_apart: 'Apartemen', b_warung: 'Warung', b_office: 'Kantor',
     b_park: 'Taman', b_power: 'Pembangkit', b_solar: 'Panel Surya', b_water: 'Menara Air',
     b_school: 'Sekolah', b_hospital: 'Rumah Sakit', b_police: 'Polisi', b_fire: 'Damkar', b_clinic: 'Klinik', b_university: 'Universitas', b_factory: 'Pabrik', b_cinema: 'Bioskop', b_mall: 'Mall', b_istana: 'Istana',
-    eff_factory: '🏭 Kerja besar + kas kuat, tapi polusi: jauhkan dari rumah!', eff_cinema: '🍿 Warga sekitar senang + pemasukan tiket', eff_mall: '🛍️ Warga sekitar senang + pemasukan belanja',
+    eff_factory: '🏭 Kerja besar + pajak usaha besar, tapi polusi: jauhkan dari rumah!', eff_cinema: '🍿 Warga sekitar senang + pajak usaha', eff_mall: '🛍️ Warga sekitar senang + pajak usaha',
     rank0: 'Kepala Lingkungan', rank1: 'Lurah', rank2: 'Camat', rank3: 'Walikota',
     rank4: 'Walikota Metropolitan', rank5: 'Gubernur Kehormatan',
     m1: '3 Rumah aktif terhubung jalan', m2: 'Populasi 20 warga', m3: 'Bangun 1 Taman',
@@ -108,7 +109,7 @@ var STR = {
   en: {
     title: 'KOTA NUSA', sub: '3D City Builder', play: '▶ Play', cont: '▶ Continue',
     newGame: 'New Game', slot: 'Slot', empty: 'Empty', day: 'Day', howto: '❓ How to Play',
-    code: '💾 Save Code', export_: 'Export', import_: 'Import', del: 'Delete', installBtn: '📲 Install App', season0: '🌸 Spring', season1: '☀️ Summer', season2: '🍂 Autumn', season3: '❄️ Winter', phaseMorning: '🌅 Morning', phaseMidday: '☀️ Midday', phaseAfternoon: '🌇 Afternoon', phaseNight: '🌙 Night', buildOpen: '🔨 Build', sheetHint: 'Pick a building, then tap a tile in the city', dis_quake: '⚠️ EARTHQUAKE! Citizens panic!', dis_fire: '🔥 FIRE! Citizens panic!', dis_flood: '🌊 FLOOD! Citizens evacuate!', dis_storm: '⛈️ STORM! Citizens take shelter!', dis_over: '✅ Disaster over, citizens relieved. Repair the damage!', repairHint: '🔧 Tap a damaged building to repair it', repairNotEnough: 'Not enough money to repair (needs Rp 1.000)!', constructing: 'Under construction', pauseHint: 'Tap ▶ to resume', utilView: 'View Network', utilOn: 'Network mode: underground pipes visible', utilOff: 'Normal mode', gfx: 'Graphics', gfxAuto: 'Auto', gfxLow: 'Low', gfxHigh: 'High', destTo: 'Heading to: ', tax: 'Tax', profile: 'Profile', profileEdit: 'Tap to edit',
+    code: '💾 Save Code', export_: 'Export', import_: 'Import', del: 'Delete', installBtn: '📲 Install App', season0: '🌸 Spring', season1: '☀️ Summer', season2: '🍂 Autumn', season3: '❄️ Winter', phaseMorning: '🌅 Morning', phaseMidday: '☀️ Midday', phaseAfternoon: '🌇 Afternoon', phaseNight: '🌙 Night', buildOpen: '🔨 Build', sheetHint: 'Pick a building, then tap a tile in the city', dis_quake: '⚠️ EARTHQUAKE! Citizens panic!', dis_fire: '🔥 FIRE! Citizens panic!', dis_flood: '🌊 FLOOD! Citizens evacuate!', dis_storm: '⛈️ STORM! Citizens take shelter!', dis_over: '✅ Disaster over, citizens relieved. Repair the damage!', repairHint: '🔧 Tap a damaged building to repair it', repairNotEnough: 'Not enough money to repair (needs Rp 1.000)!', constructing: 'Under construction', pauseHint: 'Tap ▶ to resume', utilView: 'View Network', utilOn: 'Network mode: underground pipes visible', utilOff: 'Normal mode', gfx: 'Graphics', gfxAuto: 'Auto', gfxLow: 'Low', gfxHigh: 'High', destTo: 'Heading to: ', tax: 'Tax', budget: 'State Budget', taxCitizen: 'Citizen tax', taxBusiness: 'Business tax', expense: 'Expenses', balance: 'Balance/day', profile: 'Profile', profileEdit: 'Tap to edit',
     profileName: 'Rename', profileUpload: 'Upload Photo',
     profileAvatar: 'Avatar', profileFrame: 'Frames (unlock by rank)',
     profileBg: 'Profile Background', profileSaved: 'Profile saved!',
@@ -134,7 +135,7 @@ var STR = {
     guide4: '4. Parks, schools, police, fire station, clinic & university keep citizens happy and safe.',
     guide5: '5. Finish missions to climb the Mayor ranks!',
     guide6: '6. Drag to orbit; pinch to zoom. Tap a building for info/repair. View Network shows underground pipes.',
-    guide7: '7. Factories give many jobs & strong income, but pollution makes nearby homes unhappy — build them away from housing. Cinemas & Malls make nearby citizens happy + ticket/shopping income.',
+    guide7: '7. Like a real country: the treasury lives on citizen + business tax. Factories/businesses give jobs & big tax (pollution: keep away from homes). Public services are expenses — too many without a tax base means deficit!',
     startTip: 'Start: build a Power Plant, Water Tower, Road, then 3 Houses.',
     tutTitle: 'Tutorial', tutSkip: 'Skip', tutReplay: 'Replay Tutorial',
     tutDone: 'Tutorial complete! Continue your missions, Mayor 🎉',
@@ -144,7 +145,8 @@ var STR = {
     tut3: 'Build a Road to connect your city',
     tut4: 'Build a House next to the road',
     tut5: 'Last: build a Shop for income',
-    deficit: 'Treasury in the red! Cut buildings or raise income.',
+    deficit: 'TREASURY IN THE RED! Raise taxes, build businesses, or cut services.',
+    deficitWarn: 'BUDGET DEFICIT! Raise taxes / build businesses / cut services.',
     ev_park_t: 'Citizen Request', ev_park_b: 'Citizens ask for a new park. Build 1 Park within 5 days for a Rp 30.000 reward.',
     ev_park_done: 'Park done! Citizens are happy, Rp 30.000 reward.',
     ev_break_t: 'Utility Breakdown!', ev_break_b: 'A utility building broke down and stopped working. Tap it, then Repair (Rp 1.000).',
@@ -153,7 +155,7 @@ var STR = {
     b_road: 'Road', b_sidewalk: 'Sidewalk', b_house: 'House', b_apart: 'Apartment', b_warung: 'Shop', b_office: 'Office',
     b_park: 'Park', b_power: 'Power Plant', b_solar: 'Solar Panel', b_water: 'Water Tower',
     b_school: 'School', b_hospital: 'Hospital', b_police: 'Police', b_fire: 'Fire Station', b_clinic: 'Clinic', b_university: 'University', b_factory: 'Factory', b_cinema: 'Cinema', b_mall: 'Mall', b_istana: 'Palace',
-    eff_factory: '🏭 Many jobs + strong income, but pollution: keep away from homes!', eff_cinema: '🍿 Nearby citizens happy + ticket income', eff_mall: '🛍️ Nearby citizens happy + shopping income',
+    eff_factory: '🏭 Many jobs + big business tax, but pollution: keep away from homes!', eff_cinema: '🍿 Nearby citizens happy + business tax', eff_mall: '🛍️ Nearby citizens happy + business tax',
     rank0: 'Neighborhood Head', rank1: 'Village Chief', rank2: 'District Head', rank3: 'Mayor',
     rank4: 'Metropolitan Mayor', rank5: 'Honorary Governor',
     m1: '3 active Houses by a road', m2: 'Population of 20', m3: 'Build 1 Park',
@@ -168,26 +170,26 @@ function fmt(n) { return 'Rp ' + Math.round(n).toString().replace(/\B(?=(\d{3})+
 /* ---------------- building catalog ---------------- */
 /* pow/wat: + produces, - consumes. pop: residents. jobs: workplaces. */
 var BUILDINGS = [
-  { id: 'road',     cost: 100,  upkeep: 0,   pow: 0,   wat: 0,   pop: 0,  jobs: 0 },
-  { id: 'sidewalk', cost: 50,   upkeep: 0,   pow: 0,   wat: 0,   pop: 0,  jobs: 0 },
+  { id: 'road',     cost: 100,  upkeep: 5,   pow: 0,   wat: 0,   pop: 0,  jobs: 0 },
+  { id: 'sidewalk', cost: 50,   upkeep: 2,   pow: 0,   wat: 0,   pop: 0,  jobs: 0 },
   { id: 'house',    cost: 2000, upkeep: 60,  pow: -1,  wat: -1,  pop: 4,  jobs: 0 },
   { id: 'apart',    cost: 7000, upkeep: 250,  pow: -4,  wat: -4,  pop: 16, jobs: 0 },
-  { id: 'warung',   cost: 6000, upkeep: 900, pow: -2,  wat: -1,  pop: 0,  jobs: 3,  income: 4800 },
-  { id: 'office',   cost: 12000, upkeep: 2400, pow: -5,  wat: -2,  pop: 0,  jobs: 10, income: 10000 },
-  { id: 'park',     cost: 1500, upkeep: 60,  pow: 0,   wat: 0,   pop: 0,  jobs: 0 },
+  { id: 'warung',   cost: 6000, upkeep: 900, pow: -2,  wat: -1,  pop: 0,  jobs: 3,  income: 2200 },
+  { id: 'office',   cost: 12000, upkeep: 2400, pow: -5,  wat: -2,  pop: 0,  jobs: 10, income: 5000 },
+  { id: 'park',     cost: 1500, upkeep: 100,  pow: 0,   wat: 0,   pop: 0,  jobs: 0 },
   { id: 'power',    cost: 6000, upkeep: 500,  pow: 30,  wat: 0,   pop: 0,  jobs: 0 },
   { id: 'solar',    cost: 4000, upkeep: 150,  pow: 12,  wat: 0,   pop: 0,  jobs: 0 },
   { id: 'water',    cost: 4500, upkeep: 350,  pow: 0,   wat: 30,  pop: 0,  jobs: 0 },
-  { id: 'school',   cost: 6000, upkeep: 600,  pow: -3,  wat: -2,  pop: 0,  jobs: 4 },
-  { id: 'hospital', cost: 10000, upkeep: 900, pow: -6,  wat: -4,  pop: 0,  jobs: 6 },
-  { id: 'police',   cost: 5000, upkeep: 500,  pow: -3,  wat: -1,  pop: 0,  jobs: 6 },
-  { id: 'fire',     cost: 5500, upkeep: 600,  pow: -3,  wat: -2,  pop: 0,  jobs: 6 },
-  { id: 'clinic',   cost: 3500, upkeep: 400,  pow: -2,  wat: -2,  pop: 0,  jobs: 4 },
-  { id: 'university', cost: 14000, upkeep: 1200, pow: -8, wat: -4, pop: 0,  jobs: 14 },
-  { id: 'factory',  cost: 18000, upkeep: 2200, pow: -10, wat: -5, pop: 0,  jobs: 25, income: 15000 },
-  { id: 'cinema',   cost: 8000,  upkeep: 700,  pow: -4,  wat: -2, pop: 0,  jobs: 6,  income: 6500 },
-  { id: 'mall',     cost: 18000, upkeep: 1800, pow: -8,  wat: -4, pop: 0,  jobs: 18, income: 14000 },
-  { id: 'istana',   cost: 45000, upkeep: 3000, pow: -10, wat: -6, pop: 0,  jobs: 20 }
+  { id: 'school',   cost: 6000, upkeep: 700,  pow: -3,  wat: -2,  pop: 0,  jobs: 4 },
+  { id: 'hospital', cost: 10000, upkeep: 1100, pow: -6,  wat: -4,  pop: 0,  jobs: 6 },
+  { id: 'police',   cost: 5000, upkeep: 600,  pow: -3,  wat: -1,  pop: 0,  jobs: 6 },
+  { id: 'fire',     cost: 5500, upkeep: 700,  pow: -3,  wat: -2,  pop: 0,  jobs: 6 },
+  { id: 'clinic',   cost: 3500, upkeep: 500,  pow: -2,  wat: -2,  pop: 0,  jobs: 4 },
+  { id: 'university', cost: 14000, upkeep: 1500, pow: -8, wat: -4, pop: 0,  jobs: 14 },
+  { id: 'factory',  cost: 18000, upkeep: 2200, pow: -10, wat: -5, pop: 0,  jobs: 25, income: 5500 },
+  { id: 'cinema',   cost: 8000,  upkeep: 700,  pow: -4,  wat: -2,  pop: 0,  jobs: 6,  income: 2400 },
+  { id: 'mall',     cost: 18000, upkeep: 1800, pow: -8,  wat: -4,  pop: 0,  jobs: 18, income: 5000 },
+  { id: 'istana',   cost: 45000, upkeep: 3500, pow: -10, wat: -6, pop: 0,  jobs: 20 }
 ];
 var BDEF = {}; BUILDINGS.forEach(function (b) { BDEF[b.id] = b; });
 BDEF.istana2 = { id: 'istana2', cost: 0, upkeep: 0, pow: 0, wat: 0, pop: 0, jobs: 0 };
@@ -261,7 +263,37 @@ function reqMet(req) {
   if (req === 'istana') return !!(p.flags && p.flags.istana);
   return false;
 }
-function checkUnlocks() {
+function syncProfileProgress(full) {
+  var p = profile(), changed = false;
+  if (!p.flags) p.flags = {};
+  if (!p.unlocked) p.unlocked = [];
+  var states = [];
+  if (S) states.push(S);
+  if (full) {
+    try {
+      readSlots().forEach(function (st) { if (st && st !== S) states.push(st); });
+    } catch (e) {}
+  }
+  var keepS = S;
+  states.forEach(function (st) {
+    if (!st || !Array.isArray(st.grid)) return;
+    var hasIstana = st.grid.some(function (c) {
+      return c && (c.t === 'istana' || c.t === 'istana2');
+    });
+    if (hasIstana && !p.flags.istana) { p.flags.istana = true; changed = true; }
+    try {
+      S = st;
+      var d = recompute();
+      if (d.pop > (p.bestPop || 0)) { p.bestPop = d.pop; changed = true; }
+      if (d.rank > (p.bestRank || 0)) { p.bestRank = d.rank; changed = true; }
+    } catch (e) {}
+  });
+  S = keepS;
+  if (changed) saveSettings();
+  return changed;
+}
+function checkUnlocks(full) {
+  syncProfileProgress(full);
   var p = profile(), fresh = [];
   if (!p.unlocked) p.unlocked = [];
   FRAMES.concat(PROFILE_BGS).forEach(function (it) {
@@ -398,6 +430,14 @@ function uploadProfilePhoto() {
     inp.click();
   } catch (e) {}
 }
+function drawToastBanner() {
+  if (!toastMsg || Date.now() >= toastUntil) return;
+  var tw = Math.min(W - 60, 640), tx0 = (W - tw) / 2, ty = LAND ? H - 58 : 596;
+  ctx.fillStyle = 'rgba(11,50,70,.96)'; rr(tx0, ty, tw, 40, 12); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,217,77,.85)'; ctx.lineWidth = 1.6;
+  rr(tx0, ty, tw, 40, 12); ctx.stroke();
+  txt(toastMsg, W / 2, ty + 20, 14, '#ffd94d', 'center', '800');
+}
 function drawProfile() {
   if (LAND) {
     bg();
@@ -436,6 +476,7 @@ function drawProfile() {
     });
     drawBtn('back', RX, H - 64, 328, 48, t('back'),
             { bg: '#1d5f7a', size: 16 });
+    drawToastBanner();
     return;
   }
   bg();
@@ -474,6 +515,7 @@ function drawProfile() {
     txt(b.reqTxt[LANG], x + 54, 630, 10, locked ? '#fca5a5' : '#7be495', 'center');
   });
   drawBtn('back', 110, 676, 200, 56, t('back'), { bg: '#1d5f7a', size: 16 });
+  drawToastBanner();
 }
 /* ---- kualitas grafis adaptif (v1.4, HP kentang) ----
    level 0=Tinggi 1=Sedang 2=Rendah. Mode auto mengukur FPS nyata:
@@ -597,6 +639,7 @@ function importCode(code) {
     if (!obj || !Array.isArray(obj.grid)) return false;
     if (!obj.grid || obj.grid.length !== GRID * GRID) return false;
     S = Object.assign(defaultState(obj.name), obj);
+    checkUnlocks();
     return true;
   } catch (e) { return false; }
 }
@@ -838,7 +881,15 @@ function recompute() {
   var occ = rate <= 10 ? 1 : Math.max(0.6, 1 - (rate - 10) * 0.0175);
   d.pop = Math.round(d.pop * occ);
   d.taxRate = rate;
-  d.taxIncome = Math.round(d.pop * rate * 26);
+  /* APBN mini: pemasukan negara hanya dari pajak. Warga membayar
+     per kapita, usaha membayar pajak usaha (dasar def.income @10%,
+     ikut tarif yang diatur pemain). Layanan = pengeluaran. */
+  d.taxCitizen = Math.round(d.pop * rate * 15);
+  d.taxBusiness = Math.round(d.shopIncome * rate / 10);
+  d.shopIncome = d.taxBusiness;
+  d.taxIncome = d.taxCitizen + d.taxBusiness;
+  d.net = d.taxIncome - d.upkeep;
+  d.deficit = d.net < 0;
   /* total demand (for shortage display) */
   d.powDemand = 0; d.watDemand = 0;
   cells.forEach(function (e) { var def = BDEF[e.c.t]; if (def.pow < 0) d.powDemand += -def.pow; if (def.wat < 0) d.watDemand += -def.wat; });
@@ -897,6 +948,7 @@ function recompute() {
     }
     h += Math.min(6, d.sidewalkConnected * 0.5);
     if (typeof life !== 'undefined' && life && (life.disaster || S.day < life.disHappyUntil)) h -= 12;
+    if (S.money < 0) h -= 12;  /* kas negara minus: warga resah */
     var needJobs = Math.ceil(d.pop * 0.45);
     if (needJobs > 0) h += Math.min(1, d.jobs / needJobs) * 12;
     h += (10 - rate) * 1.1;
@@ -936,6 +988,7 @@ function placeBuilding(idx, type) {
     S.quest = null; S.parkQuestDone = (S.parkQuestDone || 0) + 1; S.lastParkQuestDay = S.day; S.money += 30000; toast(t('ev_park_done')); sfx('coin');
   }
   checkMissions();
+  checkUnlocks();
   writeSlot(curSlot);
   return true;
 }
@@ -1001,7 +1054,7 @@ function dayTick() {
   if (!S) return;
   S.day++; syncSeason();
   refresh();
-  var income = D.taxIncome + D.shopIncome;
+  var income = D.taxIncome;  /* pajak warga + pajak usaha */
   var expense = D.upkeep;
   S.money += income - expense;
   S.lastIncome = income; S.lastExpense = expense;
@@ -1009,6 +1062,7 @@ function dayTick() {
   checkMissions();
   if (S.quest && S.quest.type === 'park' && S.day > S.quest.deadline) S.quest = null;
   rollEvent();
+  checkUnlocks();
   writeSlot(curSlot);
 }
 function checkMissions() {
@@ -1162,7 +1216,7 @@ function startPlay(slot) {
     S = Object.assign(defaultState(saved.name), saved);
     curSlot = slot; selTool = 'inspect'; selCell = -1; evModal = null; palOpen = false; inspectOpen = false; utilView = false; ghostIdx = -1;
     resetLife(); camHome();
-    refresh(); screen = 'play'; tutStep = -1;
+    refresh(); screen = 'play'; tutStep = -1; checkUnlocks(true);
   } else newGame(slot);
 }
 
@@ -1393,7 +1447,7 @@ function dispatch(id) {
   if (id === 'rotateHint') {
     settings.rotateHintSeen = true; saveSettings(); return;
   }
-  if (id === 'profile') { screen = 'profile'; return; }
+  if (id === 'profile') { checkUnlocks(true); screen = 'profile'; return; }
   if (p[0] === 'prof') {
     var pr = profile();
     if (p[1] === 'name') {
@@ -4671,7 +4725,12 @@ function drawPlay() {
     ctx.strokeStyle = 'rgba(122,84,0,.55)'; ctx.lineWidth = 1; rr(6, 96, W - 12, 38, 11); ctx.stroke();
     txt(mtxt, W / 2, 115, 13, '#4a3200', 'center', '800');
   }
-  if (S.money < 0) txt('⚠ ' + t('deficit'), W / 2, VP.y + 16, 12, '#a11', 'center', '800');
+  if (S.money < 0 || (D && D.deficit)) {
+    var dw = W - 216, dx = 200;
+    ctx.fillStyle = 'rgba(160,30,30,.94)'; rr(dx, VP.y + 8, dw, 30, 10); ctx.fill();
+    txt('⚠️ ' + t(S.money < 0 ? 'deficit' : 'deficitWarn'),
+        dx + dw / 2, VP.y + 23, dw < 560 ? 11 : 12.5, '#fff', 'center', '900');
+  }
   drawStatusIcons();
   drawBtn('util', 6, VP.y + 46, 42, 42, '🛠',
           { bg: utilView ? 'rgba(181,119,8,.95)' : 'rgba(29,95,122,.92)', size: 16 });
@@ -4685,16 +4744,31 @@ function drawPlay() {
     drawBtn('tax:toggle', 6, H - 52, 84, 44, '💰 ' + tr + '%',
             { bg: taxOpen ? '#b57708' : 'rgba(11,50,70,.92)', size: 13 });
     if (taxOpen) {
-      ctx.fillStyle = 'rgba(11,50,70,.94)'; rr(6, H - 98, 282, 40, 10); ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.lineWidth = 1;
-      rr(6, H - 98, 282, 40, 10); ctx.stroke();
-      drawBtn('tax:-', 10, H - 94, 40, 32, '−',
+      var bx = 6, by = H - 186, bw = 340, bh = 128;
+      ctx.fillStyle = 'rgba(11,50,70,.96)'; rr(bx, by, bw, bh, 12); ctx.fill();
+      ctx.strokeStyle = (D && D.deficit) ? 'rgba(255,120,100,.9)'
+                                         : 'rgba(255,217,77,.55)';
+      ctx.lineWidth = 1.6; rr(bx, by, bw, bh, 12); ctx.stroke();
+      txt('🏛 ' + t('budget') + ' • ' + t('tax') + ' ' + tr + '% ' + tface,
+          bx + 14, by + 20, 14, '#ffd94d', 'left', '900');
+      drawBtn('tax:-', bx + bw - 88, by + 6, 38, 30, '−',
               { bg: 'rgba(29,95,122,.95)', size: 20 });
-      txt(t('tax') + ' ' + tr + '% ' + tface + ' +' +
-          fmt(D ? D.taxIncome : 0) + t('perDay'),
-          146, H - 78, 12, '#fff', 'center', '800');
-      drawBtn('tax:+', 244, H - 94, 40, 32, '+',
+      drawBtn('tax:+', bx + bw - 44, by + 6, 38, 30, '+',
               { bg: 'rgba(29,95,122,.95)', size: 18 });
+      var brow = function (label, val, y, col, bold) {
+        txt(label, bx + 14, y, 12.5, '#cfe9ff', 'left', bold ? '900' : '700');
+        txt(val, bx + bw - 14, y, 12.5, col, 'right', '900');
+      };
+      brow('🧾 ' + t('taxCitizen'), '+' + fmt(D ? D.taxCitizen : 0), by + 44, '#7be495');
+      brow('🏭 ' + t('taxBusiness'), '+' + fmt(D ? D.taxBusiness : 0), by + 64, '#7be495');
+      brow('📉 ' + t('expense'), '−' + fmt(D ? D.upkeep : 0), by + 84, '#fca5a5');
+      brow(t('balance'),
+           ((D && D.net >= 0) ? '+' : '−') + fmt(Math.abs(D ? D.net : 0)) + t('perDay'),
+           by + 106, (D && D.deficit) ? '#ff8a7a' : '#ffd94d', true);
+      if (D && D.deficit)
+        txt(LANG === 'id' ? '⚠️ Defisit! Naikkan pajak / bangun usaha'
+                          : '⚠️ Deficit! Raise taxes / build businesses',
+            bx + bw / 2, by + bh - 8, 10.5, '#ff8a7a', 'center', '800');
     }
   }
   if (!palOpen) {
@@ -4752,15 +4826,19 @@ function infoLines() {
     if (def.wat) effect.push('💧 ' + (def.wat > 0 ? '+' : '') + def.wat);
     if (def.pop) effect.push('👥 ' + def.pop);
     if (def.jobs) effect.push('💼 ' + def.jobs);
-    if (def.income) effect.push('💰 +' + fmt(def.income) + t('perDay'));
+    if (def.income) effect.push('🧾 ' + t('taxBusiness') + ' +' + fmt(def.income) + t('perDay'));
     if (t('eff_' + cell.t) !== 'eff_' + cell.t) effect.push(t('eff_' + cell.t));
     var half = Math.ceil(effect.length / 2);
     return [toolIcon(cell.t) + ' ' + t('b_' + cell.t), stat,
             effect.slice(0, half).join(' • '), effect.slice(half).join(' • ')];
   }
   if (selTool === 'inspect') {
-    return ['🔍 ' + t('inspect') + ': ' + t('guide1'),
-            '💰 ' + fmt(S.lastIncome) + ' / ' + '📉 ' + fmt(S.lastExpense) + ' ' + t('perDay')];
+    return ['🏛 ' + t('budget') + ' ' + t('perDay'),
+            '🧾 ' + t('taxCitizen') + ' +' + fmt(D ? D.taxCitizen : 0) +
+            ' • ' + t('taxBusiness') + ' +' + fmt(D ? D.taxBusiness : 0),
+            '📉 ' + t('expense') + ' −' + fmt(D ? D.upkeep : 0) +
+            ' • ' + t('balance') + ' ' + ((D && D.net >= 0) ? '+' : '−') +
+            fmt(Math.abs(D ? D.net : 0))];
   }
   if (selTool === 'demolish')
     return ['🧨 ' + t('demolish') + ' — ' + (LANG === 'id' ? 'ketuk bangunan untuk membongkarnya.' : 'tap a building to demolish it.')];
@@ -4769,7 +4847,7 @@ function infoLines() {
   if (d2.pow > 0) bits.push('⚡ +' + d2.pow); if (d2.pow < 0) bits.push('⚡ ' + d2.pow);
   if (d2.wat > 0) bits.push('💧 +' + d2.wat); if (d2.wat < 0) bits.push('💧 ' + d2.wat);
   if (d2.pop) bits.push('👥 +' + d2.pop); if (d2.jobs) bits.push('💼 ' + d2.jobs);
-  if (d2.income) bits.push('💰 +' + fmt(d2.income) + t('perDay'));
+  if (d2.income) bits.push('🧾 ' + t('taxBusiness') + ' +' + fmt(d2.income) + t('perDay'));
   var out = [toolIcon(selTool) + ' ' + t('b_' + selTool)];
   if (bits.join(' • ').length > 54) {
     var halfB = Math.ceil(bits.length / 2);
@@ -4934,6 +5012,7 @@ function frame(ts) {
   gfxTick(rawDt, ts, performance.now() - workT0);
 }
 loadSettings();
+try { syncProfileProgress(true); } catch (e) {}
 gfxInit();
 initGL();
 bindInput();
@@ -4991,7 +5070,7 @@ try {
       particles: GFX.particles, carCap: GFX.carCap, pedCap: GFX.pedCap,
       emoteCap: GFX.emoteCap, shadow: GFX.shadow, workMs: GFX.work }; }, setTaxRate: setTaxRate, taxRateOf: taxRateOf,
     profile: profile, FRAMES: FRAMES, PROFILE_BGS: PROFILE_BGS, AVATARS: AVATARS,
-    reqMet: reqMet, checkUnlocks: checkUnlocks, istanaAreaFree: istanaAreaFree, walkAccessTiles: walkAccessTiles,
+    reqMet: reqMet, checkUnlocks: checkUnlocks, syncProfileProgress: syncProfileProgress, istanaAreaFree: istanaAreaFree, walkAccessTiles: walkAccessTiles,
     get settings() { return settings; },
     get LAND() { return LAND; }, get W() { return W; }, get H() { return H; },
     get PHYS_PORTRAIT() { return PHYS_PORTRAIT; },
